@@ -18,11 +18,11 @@ export function AdminProductPhoto({ product }: { product: AdminRecord }) {
 
 export function AdminCategoryRail({ categories, value, onChange, loading, failed, retry }: { categories: AdminRecord[]; value: string; onChange: (id: string) => void; loading?: boolean; failed?: boolean; retry?: () => void }) {
   return <aside className="catalog-categories" aria-label="Categorias de produtos">
-    <div className="catalog-categories__heading"><span className="admin-kicker">Cardápio Crepe Mania</span><h2>Categorias</h2></div>
+    <div className="catalog-categories__heading"><span className="admin-kicker">Cardápio Lanchonete Benedito</span><h2>Categorias</h2></div>
     <div className="catalog-categories__options" role="group" aria-label="Filtrar por categoria">
       {[{ id: "", nome: "Todos", descricao: "Todos os produtos" }, ...categories].map(category => <button type="button" className="catalog-category" key={category.id} aria-pressed={value === category.id} onClick={() => onChange(category.id)}>
         <span className="catalog-category__icon">
-          {category.id ? <CategoryImage name={String(category.nome)} sizes="36px" fallback={<UtensilsCrossed aria-hidden />} /> : <LayoutGrid aria-hidden />}
+          {category.id ? <CategoryImage fallback={<UtensilsCrossed aria-hidden />} /> : <LayoutGrid aria-hidden />}
         </span>
         <span><strong>{String(category.nome)}</strong>{category.ativo === false ? <small>Inativa</small> : category.descricao ? <small>{String(category.descricao)}</small> : null}</span>
         {value === category.id && <Check className="catalog-category__check" aria-hidden />}

@@ -4,7 +4,7 @@ import { resolveApiConnection } from "./api-url";
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:3333/api/v1").replace(/\/$/, "");
 const { apiBase: API_REQUEST_BASE } = resolveApiConnection(API_URL, process.env.NEXT_PUBLIC_SITE_URL);
 const DEFAULT_TIMEOUT = 15_000;
-export const SESSION_EXPIRED_EVENT = "crepe-mania:session-expired";
+export const SESSION_EXPIRED_EVENT = "lanchonete-benedito:session-expired";
 
 let csrfToken: string | null = null;
 let csrfPromise: Promise<string> | null = null;

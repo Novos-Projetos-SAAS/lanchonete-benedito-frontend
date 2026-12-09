@@ -672,7 +672,7 @@ export function StorePage() {
                         <Field
                             label="Método de impressão"
                             htmlFor="print-method"
-                            hint="Android Bluetooth usa o app Crepe Mania Impressão; o agente legado mantém a integração anterior."
+                            hint="Android Bluetooth usa o app de impressão vinculado à loja. O agente legado mantém a integração anterior."
                             error={formError?.fields.metodo_impressao}
                         >
                             <Select

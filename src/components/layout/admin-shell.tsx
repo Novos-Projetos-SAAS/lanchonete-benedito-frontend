@@ -162,7 +162,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div className="admin-main">
         <header className="admin-topbar">
           <div className="admin-topbar__context">
-            <small>Crepe Mania</small>
+            <small>Lanchonete Benedito</small>
             <strong>{current?.label || "Operação"}</strong>
           </div>
 

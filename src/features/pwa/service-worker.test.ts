@@ -7,7 +7,7 @@ const script = readFileSync(resolve(process.cwd(), "public/sw.js"), "utf8");
 type AssetCache = { put: (request: Request, response: Response) => Promise<void>; addAll: (urls: string[]) => Promise<void> };
 function worker(search = "", open: Promise<AssetCache> = Promise.resolve({ put: vi.fn().mockResolvedValue(undefined), addAll: vi.fn().mockResolvedValue(undefined) })) {
   const listeners: Record<string, (event: { request: Request; respondWith: (response: Promise<Response>) => void; waitUntil: (promise: Promise<unknown>) => void }) => void> = {};
-  const caches = { match: vi.fn().mockResolvedValue(undefined), open: vi.fn(() => open), keys: vi.fn().mockResolvedValue(["crepe-mania-static-v1", "other-app-cache"]), delete: vi.fn().mockResolvedValue(true) };
+  const caches = { match: vi.fn().mockResolvedValue(undefined), open: vi.fn(() => open), keys: vi.fn().mockResolvedValue(["lanchonete-benedito-static-v1", "other-app-cache"]), delete: vi.fn().mockResolvedValue(true) };
   const response = new Response("asset");
   Object.defineProperty(response, "type", { value: "basic" });
   const self = { location: new URL(`https://frontend.example.invalid/sw.js${search}`), addEventListener: (name: string, handler: (typeof listeners)[string]) => { listeners[name] = handler; }, skipWaiting: vi.fn().mockResolvedValue(undefined), clients: { claim: vi.fn().mockResolvedValue(undefined) } };
@@ -43,12 +43,12 @@ describe("cache do service worker", () => {
     context.listeners.fetch({ request: new Request(`https://frontend.example.invalid${path}`), respondWith, waitUntil: vi.fn() });
     expect(respondWith).not.toHaveBeenCalled();
   });
-  it("limpa apenas caches antigos da Crepe Mania", async () => {
+  it("limpa apenas caches antigos da Lanchonete Benedito", async () => {
     const context = worker();
     const tasks: Promise<unknown>[] = [];
     context.listeners.activate({ request: new Request("https://frontend.example.invalid/"), respondWith: vi.fn(), waitUntil: (promise) => { tasks.push(promise); } });
     await Promise.all(tasks);
-    expect(context.caches.delete).toHaveBeenCalledWith("crepe-mania-static-v1");
+    expect(context.caches.delete).toHaveBeenCalledWith("lanchonete-benedito-static-v1");
     expect(context.caches.delete).not.toHaveBeenCalledWith("other-app-cache");
   });
 });

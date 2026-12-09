@@ -1,4 +1,4 @@
-const STORAGE_KEY = "crepe-mania.menu.context.v1";
+const STORAGE_KEY = "lanchonete-benedito.menu.context.v1";
 const MAX_CONTEXT_AGE_MS = 30 * 60 * 1000;
 
 export interface MenuContext {

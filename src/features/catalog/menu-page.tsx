@@ -77,7 +77,7 @@ export function MenuPage() {
   function selectCategory(id: string) {
     setCategory(id);
     const target = id === "todos" ? document.getElementById("cardapio") : document.getElementById(`categoria-${id}`);
-    window.requestAnimationFrame(() => target?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    window.requestAnimationFrame(() => target?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" }));
   }
 
   return (
@@ -85,7 +85,7 @@ export function MenuPage() {
       <section className="menu-intro" aria-labelledby="menu-title">
         <div className="container menu-intro__grid">
           <div className="menu-intro__copy">
-            <p className="eyebrow">Crepe Mania</p>
+            <p className="eyebrow">Lanchonete Benedito</p>
             <h1 id="menu-title">Escolha seu pedido</h1>
             <p>Confira o cardápio, personalize cada item e acompanhe tudo pelo site.</p>
           </div>
@@ -96,7 +96,7 @@ export function MenuPage() {
               <>
                 <div className="store-summary__head">
                   <span className={`store-status ${status.data?.aberta ? "store-status--open" : "store-status--closed"}`}><span aria-hidden />{status.data?.aberta ? "Aberta agora" : "Fechada agora"}</span>
-                  <strong>{status.data?.loja?.nome_fantasia || "Crepe Mania"}</strong>
+                  <strong>{status.data?.loja?.nome_fantasia || "Lanchonete Benedito"}</strong>
                 </div>
                 <p>{status.data?.mensagem}</p>
                 <div className="store-summary__details">
@@ -108,7 +108,7 @@ export function MenuPage() {
           </Card>
           <label className="search-box menu-intro__search">
             <span className="sr-only">Buscar no cardápio</span><Search aria-hidden />
-            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar crepe, pastel, pizza..." />
+            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar no cardápio" />
             {search && <button type="button" onClick={() => setSearch("")} aria-label="Limpar busca"><X aria-hidden /><span>Limpar</span></button>}
           </label>
         </div>
@@ -119,12 +119,12 @@ export function MenuPage() {
           <div className="menu-tools">
             <nav className="category-rail" aria-label="Categorias do cardápio">
               <button type="button" aria-current={category === "todos" ? "true" : undefined} onClick={() => selectCategory("todos")}>
-                <span className="category-item__image" aria-hidden="true"><CategoryImage name="Todos" sizes="72px" /></span>
+                <span className="category-item__image" aria-hidden="true"><CategoryImage /></span>
                 <span className="category-item__name">Todos</span>
               </button>
               {(menu.data || []).map((item) => (
                 <button type="button" key={item.id} aria-current={category === item.id ? "true" : undefined} onClick={() => selectCategory(item.id)}>
-                  <span className="category-item__image" aria-hidden="true"><CategoryImage name={item.nome} sizes="72px" /></span>
+                  <span className="category-item__image" aria-hidden="true"><CategoryImage /></span>
                   <span className="category-item__name">{item.nome}</span>
                 </button>
               ))}

@@ -1,4 +1,4 @@
-const KEY = "crepe-mania.checkout.attempt";
+const KEY = "lanchonete-benedito.checkout.attempt";
 
 export interface CheckoutAttempt {
   key: string;

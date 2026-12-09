@@ -1,15 +1,11 @@
-# Publicar novo repositório na organização
+# Publicação do frontend Benedito
 
-O repositório deve ser criado **vazio** em `Novos-Projetos-SAAS` com o nome `crepe-mania-frontend` (não use template nem inicialize README, pois já existe neste código).
+O destino é [lanchonete-benedito-frontend](https://github.com/Novos-Projetos-SAAS/lanchonete-benedito-frontend), na branch main.
 
-No terminal, dentro da pasta extraída de `crepe-mania-frontend`:
+1. Verifique git status, git remote -v e git fetch origin. Confirme que upstream é somente leitura.
+2. Valide com npm run lint, npm run typecheck, npm test e npm run build.
+3. Revise os arquivos e os commits pendentes. Confira o histórico, os workflows e a ausência de dados privados.
+4. Publique via push fast-forward para origin main. Se a branch for protegida, siga o fluxo de pull request do repositório.
+5. Confirme o SHA remoto com git ls-remote origin refs/heads/main.
 
-```bash
-git init -b main
-git add .
-git commit -m "feat: iniciar Crepe Mania a partir da base Shirley"
-git remote add origin https://github.com/Novos-Projetos-SAAS/crepe-mania-frontend.git
-git push -u origin main
-```
-
-Não coloque `.env` / `.env.local`, credenciais, bancos ou `node_modules` no commit (as regras do `.gitignore` foram mantidas). O push exige autenticação GitHub e permissão de escrita na organização. Publicar no GitHub **não equivale** a fazer deploy no Render/Vercel; são etapas separadas.
+O deploy é separado. Prepare URL da API, URL do frontend, permissões e integrações próprias do Benedito antes de publicar em produção.

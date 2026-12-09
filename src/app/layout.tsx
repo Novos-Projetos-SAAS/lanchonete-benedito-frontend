@@ -9,28 +9,20 @@ const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ||
   (process.env.VERCEL_URL ? "https://" + process.env.VERCEL_URL : "http://localhost:3000");
 const description =
-  "Crepes, pastéis, pizzas, sucos, açaí e bebidas. Escolha seus favoritos e faça seu pedido online na Crepe Mania.";
-const socialTitle = "Crepe Mania | Peça seu pedido online";
+  "Consulte o cardápio da Lanchonete Benedito, faça seu pedido e acompanhe pelo site.";
+const socialTitle = "Lanchonete Benedito | Cardápio e pedidos";
 const socialImage = "/opengraph-image";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: "Crepe Mania", template: "%s | Crepe Mania" },
+  title: { default: "Lanchonete Benedito", template: "%s | Lanchonete Benedito" },
   description,
-  applicationName: "Crepe Mania",
-  keywords: [
-    "Crepe Mania",
-    "cardápio online",
-    "crepes",
-    "pastéis",
-    "pizzas",
-    "açaí",
-    "sucos",
-  ],
+  applicationName: "Lanchonete Benedito",
+  keywords: ["Lanchonete Benedito", "cardápio online", "pedidos"],
   openGraph: {
     type: "website",
     locale: "pt_BR",
-    siteName: "Crepe Mania",
+    siteName: "Lanchonete Benedito",
     title: socialTitle,
     description,
     images: [
@@ -38,7 +30,7 @@ export const metadata: Metadata = {
         url: socialImage,
         width: 1200,
         height: 630,
-        alt: "Crepe Mania: crepes, pastéis, pizzas, sucos, açaí e bebidas",
+        alt: "Cardápio online da Lanchonete Benedito",
         type: "image/png",
       },
     ],
@@ -49,11 +41,11 @@ export const metadata: Metadata = {
     description,
     images: [socialImage],
   },
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "Crepe Mania" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "Lanchonete Benedito" },
   formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#a9342b" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#000000" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

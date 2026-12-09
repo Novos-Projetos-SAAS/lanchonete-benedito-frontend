@@ -60,7 +60,7 @@ export const useCartStore = create<CartState>()(
       setHydrated: (hydrated) => set({ hydrated }),
     }),
     {
-      name: "crepe-mania.cart.v1",
+      name: "lanchonete-benedito.cart.v1",
       partialize: (state) => ({ items: state.items }),
       onRehydrateStorage: () => (state) => state?.setHydrated(true),
     },

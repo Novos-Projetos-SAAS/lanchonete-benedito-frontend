@@ -300,7 +300,7 @@ export function PrintingPage() {
             <EmptyState
               compact
               title="Nenhum aparelho pareado"
-              description="Gere um código temporário e informe-o no app Crepe Mania Impressão."
+              description="Gere um código temporário e informe-o no app de impressão vinculado a esta loja."
             />
           ) : (
             <div className="print-device-grid">

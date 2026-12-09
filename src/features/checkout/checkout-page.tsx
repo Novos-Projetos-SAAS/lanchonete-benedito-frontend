@@ -50,7 +50,7 @@ const schema = z.object({
 });
 
 type FormValues = z.infer<typeof schema>;
-const CONFIRMATION_KEY = "crepe-mania.order.confirmation";
+const CONFIRMATION_KEY = "lanchonete-benedito.order.confirmation";
 
 export function CheckoutPage() {
   const router = useRouter();

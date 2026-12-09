@@ -4,7 +4,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { ImageOff } from "lucide-react";
-import { resolveDemoProductImage } from "@/lib/product-images";
+import { resolveProductImage } from "@/lib/product-images";
 import type { Product } from "@/types/domain";
 
 interface ProductImageProps {
@@ -16,14 +16,11 @@ interface ProductImageProps {
 }
 
 export function ProductImage({ product, sizes, priority = false, largePlaceholder = false, fill = true }: ProductImageProps) {
-  const [failedSources, setFailedSources] = useState<string[]>([]);
-  const configured = product.imagem_url?.trim();
-  const demo = resolveDemoProductImage(product);
-  const sources = [configured, demo].filter((source, index, values): source is string => Boolean(source) && values.indexOf(source) === index);
-  const source = sources.find((candidate) => !failedSources.includes(candidate));
-  const markFailed = () => source && setFailedSources((current) => current.includes(source) ? current : [...current, source]);
+  const [failedSource, setFailedSource] = useState<string | null>(null);
+  const source = resolveProductImage(product);
+  const markFailed = () => setFailedSource(source);
 
-  if (!source) {
+  if (!source || source === failedSource) {
     return <div className={`product-placeholder${largePlaceholder ? " product-placeholder--large" : ""}`}><ImageOff aria-hidden /><span>Imagem em breve</span></div>;
   }
 

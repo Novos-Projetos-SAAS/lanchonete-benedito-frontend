@@ -1,7 +1,7 @@
 ﻿# Execute este script dentro da pasta RAIZ do frontend.
 # Requisitos: Git para Windows e autenticacao no GitHub.
 $ErrorActionPreference = 'Stop'
-$repo = 'crepe-mania-frontend'
+$repo = 'lanchonete-benedito-frontend'
 $remoteEsperado = 'https://github.com/Novos-Projetos-SAAS/' + $repo + '.git'
 $raiz = $PSScriptRoot
 
@@ -44,7 +44,7 @@ try {
     & git diff --cached --quiet
     $diffStatus = $LASTEXITCODE
     if ($diffStatus -eq 1) {
-        & git commit -m 'feat: publicacao inicial Crepe Mania'
+        & git commit -m 'chore: publicar frontend Benedito'
         if ($LASTEXITCODE -ne 0) {
             throw 'Falha no commit. Confira git config user.name e git config user.email.'
         }

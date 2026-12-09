@@ -1,6 +1,6 @@
 import type { OrderSummary } from "@/types/domain";
 
-export const RECENT_ORDERS_KEY = "crepe-mania.recent-orders.v1";
+export const RECENT_ORDERS_KEY = "lanchonete-benedito.recent-orders.v1";
 export const RECENT_ORDERS_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const RECENT_ORDERS_LIMIT = 10;
 
