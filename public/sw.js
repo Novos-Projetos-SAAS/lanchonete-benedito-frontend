@@ -1,4 +1,4 @@
-const CACHE = "lanchonete-benedito-static-v2";
+const CACHE = "lanchonete-benedito-static-v3";
 const CACHE_STATIC = !new URL(self.location.href).searchParams.has("development");
 const STATIC_ASSETS = ["/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png", "/offline.html"];
 self.addEventListener("install", (event) => { event.waitUntil((CACHE_STATIC ? caches.open(CACHE).then((cache) => cache.addAll(STATIC_ASSETS)) : Promise.resolve()).then(() => self.skipWaiting())); });

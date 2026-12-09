@@ -41,9 +41,9 @@
     margin: 0;
     padding: 1rem 0.6rem;
     overflow: hidden;
-    border-right: 1px solid var(--admin-sidebar-border, #4d2959);
-    background: var(--admin-sidebar-bg, #270c34);
-    color: #f2e8f5;
+    border-right: 1px solid var(--admin-sidebar-border, #28362a);
+    background: var(--admin-sidebar-bg, #151e15);
+    color: #e0e8de;
   }
 
   .shell[data-sidebar-expanded] .brandRow {
@@ -86,7 +86,7 @@
     width: 2.75rem;
     height: 2.75rem;
     border-radius: 0.65rem;
-    background: #3a104e;
+    background: #2a3728;
     box-shadow: none;
     transform: none;
   }
@@ -119,7 +119,7 @@
   }
 
   .shell[data-sidebar-expanded="true"] .brandRow > a small {
-    color: #e6d5ef;
+    color: #becbbc;
     font-size: 0.68rem;
   }
 
@@ -131,17 +131,17 @@
     width: 2.75rem;
     height: 2.75rem;
     padding: 0;
-    border: 1px solid #765285;
+    border: 1px solid #4a5b45;
     border-radius: 0.65rem;
-    background: #3b174b;
-    color: #f5eafa;
+    background: #223022;
+    color: #f3f7f2;
     cursor: pointer;
     transition: background-color 160ms ease, border-color 160ms ease;
   }
 
   .shell[data-sidebar-expanded] .sidebarToggle:hover {
-    background: #4b1d61;
-    border-color: #886295;
+    background: #31432e;
+    border-color: #6c8065;
   }
 
   .shell[data-sidebar-expanded] .sidebarToggle svg {
@@ -164,7 +164,7 @@
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-width: thin;
-    scrollbar-color: #886295 transparent;
+    scrollbar-color: #536451 transparent;
   }
 
   /* Alinhamento horizontal: ícone à esquerda, nome à direita. */
@@ -182,7 +182,7 @@
     padding: 0.7rem 0.85rem;
     border: 0;
     border-radius: 0.6rem;
-    color: #f2e8f5;
+    color: #e0e8de;
     font-size: 0.9rem;
     font-weight: 750;
     line-height: 1.2;
@@ -244,18 +244,17 @@
   }
 
   .shell[data-sidebar-expanded] .navLink:hover {
-    background: #54266b;
+    background: #2c3c27;
     color: #fff;
   }
 
   .shell[data-sidebar-expanded] .navLink[aria-current="page"] {
-    background: linear-gradient(105deg, #672386, #4a1764);
-    color: #fff9e6;
-    box-shadow: inset 3px 0 0 #ffcf24, 0 5px 14px rgb(12 2 23 / 20%);
+    background: #fb5a0a;
+    color: #fff;
   }
 
   .shell[data-sidebar-expanded] .navLink[aria-current="page"]:hover {
-    background: linear-gradient(105deg, #78309a, #572070);
+    background: #c8450a;
   }
 
   .shell[data-sidebar-expanded] .sidebarProfile {
@@ -268,10 +267,10 @@
     min-height: 2.9rem;
     margin-top: auto;
     padding: 0.7rem 0.85rem;
-    border: 1px solid #765285;
+    border: 1px solid #41513c;
     border-radius: 0.65rem;
     background: transparent;
-    color: #f2e8f5;
+    color: #e0e8de;
     text-decoration: none;
   }
 
@@ -292,14 +291,14 @@
 
   .shell[data-sidebar-expanded] .sidebarProfile:hover,
   .shell[data-sidebar-expanded] .sidebarProfile[aria-current="page"] {
-    background: #54266b;
+    background: #2c3c27;
     color: #fff;
   }
 
   .shell[data-sidebar-expanded] .sidebarToggle:focus-visible,
   .shell[data-sidebar-expanded] .navLink:focus-visible,
   .shell[data-sidebar-expanded] .sidebarProfile:focus-visible {
-    outline: 3px solid #ffcf24;
+    outline: 3px solid #ffb18a;
     outline-offset: 2px;
   }
 }

@@ -4,7 +4,7 @@
 - Use npm ci e npm run dev para desenvolver. Configure .env.local a partir de .env.example. Rode npm run lint, npm run typecheck, npm test e npm run build antes de publicar.
 - Preserve os contratos e as permissões da API. O frontend não acessa o banco diretamente. Preços, sessão, estado de pagamento e autorização vêm do backend Benedito.
 - Nunca inclua segredos em NEXT_PUBLIC_*. Use as origens, o catálogo e as integrações do próprio Benedito. Dados comerciais disponíveis na API podem ser exibidos conforme o contrato.
-- Use os tokens de src/app/styles/benedito-theme.css e preserve cores e rótulos dos estados de negócio. Verifique área pública e painel, com teclado e em viewport móvel. Ícones tipográficos provisórios são gerados com npm run icons:generate.
+- Use os tokens de src/app/styles/base.css e os tokens administrativos de src/app/styles/admin.css e preserve cores e rótulos dos estados de negócio. Verifique área pública e painel, com teclado e em viewport móvel. Ícones tipográficos provisórios são gerados com npm run icons:generate.
 - Publique os commits revisados e validados apenas em origin. Mantenha upstream como referência somente leitura. Siga o fluxo de branch protegida quando aplicável.
 
 <!-- BEGIN:nextjs-agent-rules -->

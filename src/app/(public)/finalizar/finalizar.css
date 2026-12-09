@@ -460,8 +460,7 @@
       90deg,
       rgb(0 0 0 / 80%),
       rgb(0 0 0 / 68%)
-    ),
-    linear-gradient(135deg, #291225, #57304a);
+    );
   background-position: center 48%;
   background-size: cover;
   color: #fff;

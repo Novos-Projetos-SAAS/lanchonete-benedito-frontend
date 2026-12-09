@@ -19,7 +19,7 @@ npm run lint, npm run typecheck, npm test e npm run build. Após o build, use np
 
 ## Identidade
 
-O tema em src/app/styles/benedito-theme.css compartilha amarelo #FFB100, preto #000000, off-white #FEF0EF e vermelho #B80C09 entre cardápio e painel. Ações primárias têm texto preto sobre amarelo. Vermelho tem uso pontual e títulos em fundo preto usam off-white. Os estados de negócio seguem seus próprios rótulos e cores semânticas.
+A área pública usa os tokens de `src/app/styles/base.css` da referência Shirley, com vermelho `#a9342b` e dourado `#d6a34b`. O painel mantém o verde `#151e15` e o laranja `#c8450a` da referência. A foto de fundo da home fica em `public/images/home/benedito-cardapio.webp`.
 
 O wordmark e o monograma tipográfico são provisórios. O cardápio começa sem fotos próprias. A interface mostra imagens de produtos somente quando cadastradas na API e usa ícones genéricos para categorias. Os materiais do projeto de origem no histórico e nos arquivos de referência não configuram o catálogo Benedito.
 

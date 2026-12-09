@@ -2,10 +2,10 @@
     .admin-shell--workspace,
     .login-shell,
     body:has(.admin-shell--workspace) > .dialog-content {
-        --brand: #66147c;
-        --brand-hover: #4d0d61;
-        --brand-soft: #f5e9fb;
-        --focus: #66147c;
+        --brand: #c8450a;
+        --brand-hover: #a83706;
+        --brand-soft: #fff0e7;
+        --focus: #b53c08;
         --background: #f6f7f8;
         --surface: #fff;
         --surface-muted: #f3f5f6;
@@ -182,11 +182,11 @@
     .admin-shell--workspace .admin-nav { display: grid; gap: 0.125rem; width: 100%; margin-top: 0.5rem; }
     .admin-shell--workspace .admin-nav a { position: relative; display: flex; justify-content: center; align-items: center; width: 3rem; min-height: 2.75rem; margin-inline: auto; padding: 0.65rem; border-radius: 0.6rem; color: #e0e8de; }
     .admin-shell--workspace .admin-nav a svg { width: 1.15rem; height: 1.15rem; }
-    .admin-shell--workspace .admin-nav a[aria-current="page"] { background: linear-gradient(105deg, #672386, #4a1764); color: #fff9e6; box-shadow: inset 3px 0 0 #ffcf24, 0 5px 14px rgb(12 2 23 / 20%); }
+    .admin-shell--workspace .admin-nav a[aria-current="page"] { background: #fb5a0a; color: #fff; box-shadow: none; }
     .admin-nav__label { position: fixed; left: 5rem; z-index: 60; width: max-content; max-width: 16rem; padding: 0.55rem 0.8rem; border: 1px solid #3c4d38; border-radius: 0.4rem; background: #151e15; color: #fff; font-size: 0.875rem; font-weight: 750; opacity: 0; pointer-events: none; }
     .admin-nav a:is(:hover, :focus-visible) .admin-nav__label { opacity: 1; }
     .admin-shell--workspace .admin-nav a:hover { background: #2c3c27; color: #fff; }
-    .admin-shell--workspace .admin-nav a[aria-current="page"]:hover { background: linear-gradient(105deg, #78309a, #572070); }
+    .admin-shell--workspace .admin-nav a[aria-current="page"]:hover { background: #c8450a; }
     .admin-shell--workspace .admin-sidebar__profile { display: grid; place-items: center; width: 2.75rem; min-height: 2.75rem; flex-shrink: 0; margin-top: auto; border: 1px solid #41513c; border-radius: 50%; color: #e0e8de; }
     .admin-shell--workspace .admin-sidebar a:focus-visible { outline-color: #ffb18a; }
     .catalog-workspace { grid-template-columns: 12.5rem minmax(0, 1fr); align-items: start; }
@@ -391,7 +391,7 @@
   }
 
   .manual-order-line__price {
-    color: var(--brand-hover, #4d0d61);
+    color: var(--brand-hover, #a83706);
     font-size: 0.9rem;
     font-weight: 850;
     font-variant-numeric: tabular-nums;
@@ -453,7 +453,7 @@
   .manual-order-totals > .manual-order-totals__total {
     padding-top: 0.85rem;
     border-top: 1px solid var(--border, #e5e9e6);
-    color: var(--brand-hover, #4d0d61);
+    color: var(--brand-hover, #a83706);
     font-size: 1.08rem;
     font-weight: 850;
   }
@@ -556,7 +556,7 @@
   }
 
   .manual-order-checkout__total > strong {
-    color: var(--brand-hover, #4d0d61);
+    color: var(--brand-hover, #a83706);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
@@ -598,7 +598,7 @@
     padding: 0.75rem 0.9rem;
     border: 0;
     border-radius: 1rem;
-    background: var(--brand, #66147c);
+    background: var(--brand, #c8450a);
     color: #fff;
     box-shadow: 0 8px 25px rgb(21 30 21 / 22%);
     cursor: pointer;

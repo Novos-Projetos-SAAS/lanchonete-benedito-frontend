@@ -12,7 +12,7 @@ for (const size of [192, 512]) {
   await sharp(source).resize(size, size).png().toFile(path.join(target, "icon-" + size + ".png"));
 }
 await sharp(source).resize(342, 342)
-  .extend({ top: 85, bottom: 85, left: 85, right: 85, background: "#000000" })
+  .extend({ top: 85, bottom: 85, left: 85, right: 85, background: "#ad3226" })
   .png().toFile(path.join(target, "icon-maskable-512.png"));
 
 const favicon = await sharp(source).resize(48, 48).png().toBuffer();

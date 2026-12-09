@@ -7,9 +7,9 @@ export const contentType = "image/png";
 
 export default function OpenGraphImage() {
   return new ImageResponse(
-    <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", height: "100%", width: "100%", background: "#000000", color: "#FEF0EF", fontFamily: "sans-serif", padding: 96, borderBottom: "24px solid #B80C09" }}>
+    <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", height: "100%", width: "100%", background: "#faf7f3", color: "#27221f", fontFamily: "sans-serif", padding: 96, borderBottom: "24px solid #ad3226" }}>
       <div style={{ display: "flex", fontSize: 46, fontWeight: 700 }}>Lanchonete</div>
-      <div style={{ display: "flex", fontSize: 120, fontWeight: 900, color: "#FFB100", letterSpacing: -5 }}>Benedito</div>
+      <div style={{ display: "flex", fontSize: 120, fontWeight: 900, color: "#ad3226", letterSpacing: -5 }}>Benedito</div>
       <div style={{ display: "flex", fontSize: 34, marginTop: 24 }}>Cardápio e pedidos</div>
     </div>,
     size,
