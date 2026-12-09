@@ -14,5 +14,43 @@
 
 @import "./styles/admin-mobile-actions.css";
 @import "./styles/admin-manual-sticky-mvp.css";
-@import "./styles/benedito-theme.css";
+
+/* Ajustes do monograma, da busca e das transições do Benedito. */
+:root {
+  color-scheme: light;
+  --space-control: .75rem;
+}
+.public-menu .product-card {
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .public-menu .product-card,
+  .site-shell .button,
+  .admin-shell--workspace :is(.card, .button, .catalog-card) {
+    transition: none;
+  }
+}
+
+.brand-mark__icon,
+.site-shell .brand-mark__icon,
+.site-shell:has(> .public-menu) .site-header .brand-mark__icon,
+.admin-shell--workspace .admin-sidebar .brand-mark__icon,
+.login-shell .brand-mark__icon {
+  font: 900 1.4rem/1 var(--font-display);
+}
+
+.button--primary:disabled {
+  opacity: .55;
+}
+
+.public-menu .search-box .input {
+  padding-block: var(--space-control);
+}
+
+@media (max-width: 30rem) {
+  .site-header .brand-mark strong {
+    font-size: .86rem;
+    line-height: 1.15;
+  }
+}
 /* Tabelas administrativas: visual claro e compacto, carregado por último. */
