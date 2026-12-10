@@ -218,7 +218,6 @@
     .admin-shell--workspace *, body:has(.admin-shell--workspace) > .dialog-content { animation: none; transition: none; scroll-behavior: auto; }
 }
 
-/* CREPE MANIA-LOJA-ABAS-V1 */
 /* Abas exclusivas da seção Loja: preservam componentes e regras do painel. */
 .admin-shell--workspace .store-tabs {
   display: flex;
@@ -319,9 +318,8 @@
   .admin-shell--workspace .store-tabs__panel { animation: none; }
 }
 
-/* CREPE MANIA: NOVO PEDIDO MANUAL V2 */
 /* =============================================================
-   Crepe Mania — Pedido manual (modais + carrinho flutuante)
+   Pedido manual (modais e carrinho flutuante)
    Anexar ao final de src/app/styles/admin.css.
    Não há imports nem dependências adicionais.
    ============================================================= */
@@ -685,7 +683,7 @@
   }
 }
 
-/* CREPE MANIA-ADMIN-SIDEBAR-FIXO-MVP-V1
+/* Navegação administrativa fixa.
    A barra de navegação administrativa não pode terminar no meio da
    tela ao rolar a página ou abrir um modal.
    O dialog continua acima dela porque seu overlay usa z-index: 800.
@@ -712,9 +710,8 @@
   }
 }
 
-/* CREPE MANIA_CARDS_ADMIN_UNIFORMES_INICIO */
 /* ================================================================
-   Crepe Mania — cards uniformes no catálogo administrativo
+   Cards uniformes no catálogo administrativo
    Rotas: /admin/pedidos/novo e /admin/produtos
 
    Cole este bloco ao FINAL de src/app/styles/admin.css.
@@ -830,11 +827,9 @@
     min-height: 4.05em;
   }
 }
-/* CREPE MANIA_CARDS_ADMIN_UNIFORMES_FIM */
 
-/* CREPE MANIA MANUAL ORDER RESPONSIVE START */
 /* =============================================================
-   CREPE MANIA — /admin/pedidos/novo
+   /admin/pedidos/novo
    Grid responsiva ao ESPACO DISPONIVEL (sidebar aberta ou fechada)
    Cole ao FINAL de src/app/styles/admin.css.
    Nao altera /admin/produtos nem o CSS da Home.
@@ -1080,11 +1075,10 @@
     margin: 0.4rem;
   }
 }
-/* CREPE MANIA MANUAL ORDER RESPONSIVE END */
 
 
 /* ============================================
-   CREPE MANIA — BUSCAS ADMINISTRATIVAS
+   Buscas administrativas
    /admin/usuarios
    /admin/convites
    /admin/relatorios
@@ -1144,7 +1138,7 @@
   color: var(--brand);
 }
 
-/* CREPE MANIA-ADMIN-BOTTOM-NAV-NOWRAP-V1
+/* Navegação administrativa no celular.
    Corrige a quebra de "Novo pedido" e outros titulos em celulares.
    Aplicar ao final de src/app/styles/admin.css.
 */
@@ -1169,7 +1163,6 @@
   }
 }
 
-/* CREPE MANIA-PRODUTOS-3-PONTOS-MOBILE-V1 */
 /* Cards em 2 colunas no celular: acoes pelo menu compacto, sem texto vertical. */
 @media screen and (max-width: 47.999rem) {
   .admin-shell--workspace .catalog-workspace .catalog-grid > .catalog-card:has(.row-actions[open]) {
@@ -1235,4 +1228,3 @@
     text-align: left;
   }
 }
-/* FIM CREPE MANIA-PRODUTOS-3-PONTOS-MOBILE-V1 */

@@ -1,5 +1,5 @@
 /*
- * Crepe Mania | sidebar do painel administrativo.
+ * Sidebar do painel administrativo.
  * Complemento escopado para admin.css. Não utiliza CSS Modules nem :global().
  * Seleção do estado feita por data-sidebar-expanded no AdminShell.
  */

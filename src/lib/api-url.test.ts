@@ -16,7 +16,7 @@ describe("API no túnel de homologação", () => {
   it("também suporta backend local isolado para provar o proxy sem banco DEV", () => {
     expect(resolveApiConnection("http://127.0.0.1:3347/api/v1", site).apiBase).toBe("/api/v1");
   });
-  it.each(["http://localhost:3000", "https://crepe-mania.example.com", undefined])("preserva conexão atual fora do túnel: %s", (origin) => {
+  it.each(["http://localhost:3000", "https://castro-pires.example.com", undefined])("preserva conexão atual fora do túnel: %s", (origin) => {
     expect(resolveApiConnection(api, origin)).toEqual({ apiBase: api, rewrites: [] });
   });
   it("não cria um proxy recursivo se API e frontend já usam a mesma origem", () => {

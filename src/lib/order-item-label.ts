@@ -1,6 +1,6 @@
 /**
  * Identifica produtos com nomes repetidos em categorias diferentes
- * (ex.: Calabresa em Crepes salgados, Pastéis salgados e Pizzas salgadas).
+ * (ex.: Calabresa em Pastéis salgados e Pizzas salgadas).
  * Usa os snapshots do pedido para preservar a categoria registrada na compra.
  */
 export function formatOrderItemLabel(item: {

@@ -9,7 +9,7 @@ describe("cliente HTTP seguro", () => {
     vi.stubGlobal("fetch", fetchMock); await expect(apiRequest<{ id: string }>("/admin/pedidos/9")).resolves.toEqual({ id: "9" }); expect(fetchMock).toHaveBeenCalledTimes(4);
   });
   it("renova também a consulta de sessão em /auth/me", async () => {
-    const fetchMock = vi.fn().mockImplementationOnce(() => json(401, { status: "fail", code: "UNAUTHENTICATED", message: "Sessão vencida" })).mockImplementationOnce(() => json(200, { status: "success", data: { csrf_token: "csrf-token" } })).mockImplementationOnce(() => json(200, { status: "success", data: { usuario: { id: "1" } } })).mockImplementationOnce(() => json(200, { status: "success", data: { id: "1", nome: "Crepe Mania" } }));
+    const fetchMock = vi.fn().mockImplementationOnce(() => json(401, { status: "fail", code: "UNAUTHENTICATED", message: "Sessão vencida" })).mockImplementationOnce(() => json(200, { status: "success", data: { csrf_token: "csrf-token" } })).mockImplementationOnce(() => json(200, { status: "success", data: { usuario: { id: "1" } } })).mockImplementationOnce(() => json(200, { status: "success", data: { id: "1", nome: "Castro Pires" } }));
     vi.stubGlobal("fetch", fetchMock);
     await expect(apiRequest<{ id: string }>("/auth/me")).resolves.toMatchObject({ id: "1" });
     expect(fetchMock).toHaveBeenCalledTimes(4);

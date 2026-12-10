@@ -8,8 +8,8 @@ describe("menu context", () => {
   });
 
   it("serializes only search and category", () => {
-    expect(buildMenuReturnPath({ search: "  Crepe de Frango  ", category: "crepes-salgados" })).toBe("/?busca=Crepe+de+Frango&categoria=crepes-salgados");
-    expect(menuContextFromSearch("?busca=Crepe de Frango&categoria=crepes-salgados&token=secret")).toEqual({ search: "Crepe de Frango", category: "crepes-salgados" });
+    expect(buildMenuReturnPath({ search: "  X Salada  ", category: "lanches-artesanais" })).toBe("/?busca=X+Salada&categoria=lanches-artesanais");
+    expect(menuContextFromSearch("?busca=X Salada&categoria=lanches-artesanais&token=secret")).toEqual({ search: "X Salada", category: "lanches-artesanais" });
   });
 
   it("rejects external, protocol-relative and unrelated return targets", () => {

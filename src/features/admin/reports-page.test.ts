@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PRODUCT_TYPE_OPTIONS } from "@/lib/product-types";
 import type { ReportMetadata } from "@/types/domain";
 import { displayReportValue, validateReportFilters } from "./reports-page";
 
@@ -14,6 +15,12 @@ const metadata: ReportMetadata = {
 };
 
 describe("relatórios dinâmicos", () => {
+  it("usa os tipos ativos do catálogo no filtro de produtos", () => {
+    expect(PRODUCT_TYPE_OPTIONS.map(({ value }) => value)).toEqual([
+      "LANCHE", "PIZZA", "PORCAO", "BEBIDA", "SUCO", "SOBREMESA", "ACAI", "PASTEL", "OUTRO",
+    ]);
+  });
+
   it("valida filtros obrigatórios e a ordem do período", () => {
     expect(validateReportFilters(metadata, {})).toBe(false);
     expect(validateReportFilters(metadata, { data_inicio: "2026-10-30", data_fim: "2026-10-01" })).toBe(false);

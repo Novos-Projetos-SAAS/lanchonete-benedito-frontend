@@ -37,7 +37,7 @@ describe("adminService configurações da loja", () => {
 
   it("não envia o controle de recebimento pela rota de configurações", () => {
     adminService.updateStoreConfig({
-      nome_fantasia: "Crepe Mania",
+      nome_fantasia: "Castro Pires",
       aceitar_pedidos: true,
       metodo_impressao: "ANDROID_BLUETOOTH",
       imprimir_automaticamente: true,
@@ -46,7 +46,7 @@ describe("adminService configurações da loja", () => {
     expect(request).toHaveBeenCalledWith("/admin/loja/configuracoes", {
       method: "PATCH",
       body: {
-        nome_fantasia: "Crepe Mania",
+        nome_fantasia: "Castro Pires",
         metodo_impressao: "ANDROID_BLUETOOTH",
         imprimir_automaticamente: true,
       },

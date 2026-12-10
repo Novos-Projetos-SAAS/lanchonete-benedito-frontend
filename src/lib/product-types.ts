@@ -7,7 +7,6 @@ const productTypeLabels = {
   SOBREMESA: "Sobremesa",
   ACAI: "Açaí",
   PASTEL: "Pastel",
-  CREPE: "Crepe",
   OUTRO: "Outro",
 };
 

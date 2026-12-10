@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { cartTotalCents, useCartStore } from "./cart-store";
-const item = { produtoId: "1", nome: "Crepe de frango", tipo: "CREPE" as const, precoBase: "20.00", quantidade: 1, adicionais: [{ id: "3", nome: "Queijo", preco: "4.00", quantidade: 2 }] };
+const item = { produtoId: "1", nome: "X-Salada", tipo: "LANCHE" as const, precoBase: "20.00", quantidade: 1, adicionais: [{ id: "3", nome: "Queijo", preco: "4.00", quantidade: 2 }] };
 describe("carrinho", () => {
   beforeEach(() => useCartStore.setState({ items: [], hydrated: true }));
   it("agrupa produtos e soma em centavos", () => { useCartStore.getState().addItem(item); useCartStore.getState().addItem(item); expect(useCartStore.getState().items[0].quantidade).toBe(2); expect(cartTotalCents(useCartStore.getState().items)).toBe(5600); });

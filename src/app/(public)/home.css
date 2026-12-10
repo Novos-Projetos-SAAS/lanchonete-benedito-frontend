@@ -1577,7 +1577,6 @@
 
 /* ========================================
    HOME - GRID RESPONSIVO DE PRODUTOS
-   Crepe Mania Artesanal
    ======================================== */
 
 /* Mobile: 2 produtos por linha */
@@ -1626,7 +1625,6 @@
   min-width: 0;
 }
 
-/* CREPE MANIA-CATEGORIAS-STICKY-V1 */
 /* A barra permanece visível enquanto o cliente percorre o cardápio. */
 .public-menu .menu-tools {
   position: sticky;
@@ -1650,8 +1648,7 @@
   }
 }
 
-/* CREPE MANIA-MENU-FULL-BLEED-V1
-   Barra sticky sem margens laterais; nao altera o grid de produtos. */
+/* Barra fixa sem margens laterais, independentemente da largura do grid de produtos. */
 @media screen {
   .site-shell > .public-menu .public-menu__section > .container > .menu-tools {
     position: sticky;
@@ -1681,7 +1678,7 @@
   }
 }
 
-/* CREPE MANIA-CATEGORIAS-RESPONSIVAS-V1
+/* Categorias em telas maiores.
    Mobile (< 768px): a regra anterior mantém o carrossel em 100vw.
    Desktop/tablet (>= 768px): alinha-o ao contêiner do cardápio.
    Preserva posição sticky, rolagem horizontal e layout dos produtos.

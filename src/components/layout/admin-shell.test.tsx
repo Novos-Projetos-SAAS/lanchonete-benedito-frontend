@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/features/auth/auth-provider", () => ({
   useAuth: () => ({
-    user: { id: "1", nome: "Crepe Mania", nivel: "admin", permissoes: authState.permissions },
+    user: { id: "1", nome: "Castro Pires", nivel: "admin", permissoes: authState.permissions },
     loading: false,
     hasPermission: (permission: string) => authState.permissions.includes("*") || authState.permissions.includes(permission),
   }),
