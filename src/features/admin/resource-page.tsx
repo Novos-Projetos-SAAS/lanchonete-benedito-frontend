@@ -147,6 +147,21 @@ function ProductAssociations({ product }: { product: AdminRecord }) {
 }
 
 export const resourceConfigs: Record<string, ResourceConfig> = {
+  "tipos-pao": {
+    resource: "tipos-pao",
+    title: "Pães",
+    eyebrow: "Montagem de lanches",
+    description: "Controle tipos de pão e seus acréscimos.",
+    listPermission: "paes.listar",
+    managePermission: "paes.gerenciar",
+    fields: [
+      { name: "codigo", label: "Código", required: true, hint: "Maiúsculas e sublinhado. Ex.: FRANCES" },
+      { name: "nome", label: "Nome", required: true },
+      { name: "acrescimo", label: "Acréscimo", type: "money", hint: "Pão francês ativo exige valor maior que zero." },
+      { name: "ordem_exibicao", label: "Ordem", type: "number" },
+      { name: "ativo", label: "Pão ativo", type: "boolean" },
+    ],
+  },
   categorias: { resource: "categorias", title: "Categorias", eyebrow: "Organização do cardápio", description: "Agrupe itens para o cliente encontrar o que quer sem esforço.", listPermission: "categorias.listar", managePermission: "categorias.gerenciar", fields: [{ name: "nome", label: "Nome", required: true }, { name: "slug", label: "Slug", required: true, hint: "Minúsculas, números e hífen. Ex.: crepes-doces" }, { name: "descricao", label: "Descrição", type: "textarea" }, { name: "ordem_exibicao", label: "Ordem", type: "number" }, { name: "ativo", label: "Categoria ativa", type: "boolean" }] },
   produtos: { resource: "produtos", title: "Produtos", eyebrow: "Cardápio operacional", description: "Cadastre preços, disponibilidade e apresentação dos itens.", listPermission: "produtos.listar", managePermission: "produtos.gerenciar", guidance: "Cadastre um preço, associe os adicionais desejados e ative o produto quando estiver pronto.", fields: [{ name: "categoria_id", label: "Categoria", type: "select", source: "categories", required: true }, { name: "nome", label: "Nome", required: true }, { name: "descricao", label: "Descrição", type: "textarea" }, { name: "tipo", label: "Tipo", type: "select", required: true, options: [{ value: "CREPE", label: "Crepe" }, { value: "PASTEL", label: "Pastel" }, { value: "PIZZA", label: "Pizza" }, { value: "BEBIDA", label: "Bebida" }, { value: "SUCO", label: "Suco" }, { value: "ACAI", label: "Açaí" }, { value: "OUTRO", label: "Outro" }] }, { name: "preco_base", label: "Preço base", type: "money", hint: "Decimal com ponto. Ex.: 18.50" }, { name: "imagem_url", label: "URL da imagem", type: "url" }, { name: "ordem_exibicao", label: "Ordem", type: "number" }, { name: "disponivel_hoje", label: "Disponível hoje", type: "boolean" }] },
   adicionais: { resource: "adicionais", title: "Adicionais", eyebrow: "Complementos", description: "Gerencie complementos, preços e disponibilidade do dia.", listPermission: "adicionais.listar", managePermission: "adicionais.gerenciar", fields: [{ name: "nome", label: "Nome", required: true }, { name: "descricao", label: "Descrição", type: "textarea" }, { name: "preco", label: "Preço", type: "money", required: true }, { name: "ordem_exibicao", label: "Ordem", type: "number" }, { name: "ativo", label: "Adicional ativo", type: "boolean" }, { name: "disponivel_hoje", label: "Disponível hoje", type: "boolean" }] },
