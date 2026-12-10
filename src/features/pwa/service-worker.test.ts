@@ -43,7 +43,7 @@ describe("cache do service worker", () => {
     context.listeners.fetch({ request: new Request(`https://frontend.example.invalid${path}`), respondWith, waitUntil: vi.fn() });
     expect(respondWith).not.toHaveBeenCalled();
   });
-  it("limpa apenas caches antigos da Lanchonete Benedito", async () => {
+  it("limpa apenas caches antigos da Castro Pires", async () => {
     const context = worker();
     const tasks: Promise<unknown>[] = [];
     context.listeners.activate({ request: new Request("https://frontend.example.invalid/"), respondWith: vi.fn(), waitUntil: (promise) => { tasks.push(promise); } });

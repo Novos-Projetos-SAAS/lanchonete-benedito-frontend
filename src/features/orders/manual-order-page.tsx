@@ -324,7 +324,7 @@ export function ManualOrderPage() {
           <section className="manual-catalog" aria-label="Selecionar produto para o pedido">
             <div className="catalog-heading">
               <div>
-                <span className="admin-kicker">Balcão Lanchonete Benedito</span>
+                <span className="admin-kicker">Balcão Castro Pires</span>
                 <h1>Novo pedido manual</h1>
                 <p>Selecione os produtos. Configure cada item no modal e confira o resumo antes de criar o pedido.</p>
               </div>

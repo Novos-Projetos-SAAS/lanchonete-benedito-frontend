@@ -88,6 +88,6 @@ describe("acompanhamento InfinitePay", () => {
     window.history.replaceState(null, "", `/pedido/confirmado?codigo=${code}&order_nsu=o&transaction_nsu=t&slug=s&paid=true`);
     mount(<ConfirmationPage />);
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith(`/acompanhar/${code}?order_nsu=o&transaction_nsu=t&slug=s`));
-    expect(screen.queryByText("Agora é com a Lanchonete Benedito.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Agora é com a Castro Pires.")).not.toBeInTheDocument();
   });
 });

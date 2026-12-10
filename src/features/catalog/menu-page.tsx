@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Clock3, MapPin, RefreshCw, Search, ShoppingBag, Store, X } from "lucide-react";
 import { Button, Card, CurrencyText, EmptyState, ErrorState, Input, Skeleton } from "@/components/ui";
 import { CategoryImage } from "@/components/shared/category-image";
+import { STORE_NAME, storefrontName } from "@/lib/brand";
 import { buildMenuReturnPath, consumeMenuPosition, menuContextFromSearch } from "@/lib/menu-context";
 import { centsToMoney } from "@/lib/money";
 import { queryKeys } from "@/lib/query-keys";
@@ -85,7 +86,7 @@ export function MenuPage() {
       <section className="menu-intro" aria-labelledby="menu-title">
         <div className="container menu-intro__grid">
           <div className="menu-intro__copy">
-            <p className="eyebrow">Lanchonete Benedito</p>
+            <p className="eyebrow">{STORE_NAME}</p>
             <h1 id="menu-title">Escolha seu pedido</h1>
             <p>Confira o cardápio, personalize cada item e acompanhe tudo pelo site.</p>
           </div>
@@ -96,7 +97,7 @@ export function MenuPage() {
               <>
                 <div className="store-summary__head">
                   <span className={`store-status ${status.data?.aberta ? "store-status--open" : "store-status--closed"}`}><span aria-hidden />{status.data?.aberta ? "Aberta agora" : "Fechada agora"}</span>
-                  <strong>{status.data?.loja?.nome_fantasia || "Lanchonete Benedito"}</strong>
+                  <strong>{storefrontName(status.data?.loja?.nome_fantasia)}</strong>
                 </div>
                 <p>{status.data?.mensagem}</p>
                 <div className="store-summary__details">

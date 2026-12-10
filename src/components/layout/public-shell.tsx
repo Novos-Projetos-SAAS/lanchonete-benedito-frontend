@@ -31,7 +31,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
       {children}
       <footer className="site-footer">
         <div className="container">
-          <BrandMark compact />
+          <BrandMark />
           <p>Feito na hora, do seu jeito.</p>
           <Link href="/admin/login">Área da equipe</Link>
         </div>

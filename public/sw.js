@@ -1,4 +1,4 @@
-const CACHE = "lanchonete-benedito-static-v3";
+const CACHE = "lanchonete-benedito-static-v4";
 const CACHE_STATIC = !new URL(self.location.href).searchParams.has("development");
 const STATIC_ASSETS = ["/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png", "/offline.html"];
 self.addEventListener("install", (event) => { event.waitUntil((CACHE_STATIC ? caches.open(CACHE).then((cache) => cache.addAll(STATIC_ASSETS)) : Promise.resolve()).then(() => self.skipWaiting())); });
@@ -20,7 +20,7 @@ self.addEventListener("fetch", (event) => {
   event.waitUntil(response.then(() => cacheWrite).catch(() => undefined));
 });
 self.addEventListener("push", (event) => {
-  let payload = { title: "Lanchonete Benedito", body: "Há uma atualização na operação.", url: "/admin/notificacoes", event_id: undefined };
+  let payload = { title: "Castro Pires", body: "Há uma atualização na operação.", url: "/admin/notificacoes", event_id: undefined };
   try { payload = { ...payload, ...event.data.json() }; } catch { /* payload padrão sem dados pessoais */ }
   event.waitUntil(self.registration.showNotification(payload.title, { body: payload.body, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", data: { url: payload.url, event_id: payload.event_id }, tag: payload.event_id || "lanchonete-benedito-operacao" }));
 });

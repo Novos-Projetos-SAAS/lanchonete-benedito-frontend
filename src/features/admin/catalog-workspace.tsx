@@ -18,7 +18,7 @@ export function AdminProductPhoto({ product }: { product: AdminRecord }) {
 
 export function AdminCategoryRail({ categories, value, onChange, loading, failed, retry }: { categories: AdminRecord[]; value: string; onChange: (id: string) => void; loading?: boolean; failed?: boolean; retry?: () => void }) {
   return <aside className="catalog-categories" aria-label="Categorias de produtos">
-    <div className="catalog-categories__heading"><span className="admin-kicker">Cardápio Lanchonete Benedito</span><h2>Categorias</h2></div>
+    <div className="catalog-categories__heading"><span className="admin-kicker">Cardápio Castro Pires</span><h2>Categorias</h2></div>
     <div className="catalog-categories__options" role="group" aria-label="Filtrar por categoria">
       {[{ id: "", nome: "Todos", descricao: "Todos os produtos" }, ...categories].map(category => <button type="button" className="catalog-category" key={category.id} aria-pressed={value === category.id} onClick={() => onChange(category.id)}>
         <span className="catalog-category__icon">

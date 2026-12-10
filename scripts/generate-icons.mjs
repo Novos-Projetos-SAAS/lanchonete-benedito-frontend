@@ -5,17 +5,20 @@ import path from "node:path";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const target = path.join(root, "public", "icons");
-const source = path.join(target, "icon-source.svg");
+const source = path.join(target, "cp-mark.png");
+const background = "#080812";
+const renderIcon = (size) => sharp(source).resize(size, size, { fit: "contain" }).flatten({ background });
 await mkdir(target, { recursive: true });
 
 for (const size of [192, 512]) {
-  await sharp(source).resize(size, size).png().toFile(path.join(target, "icon-" + size + ".png"));
+  await renderIcon(size).png().toFile(path.join(target, "icon-" + size + ".png"));
 }
-await sharp(source).resize(342, 342)
-  .extend({ top: 85, bottom: 85, left: 85, right: 85, background: "#ad3226" })
+await renderIcon(342)
+  .extend({ top: 85, bottom: 85, left: 85, right: 85, background })
   .png().toFile(path.join(target, "icon-maskable-512.png"));
+await renderIcon(512).png().toFile(path.join(root, "src", "app", "icon.png"));
 
-const favicon = await sharp(source).resize(48, 48).png().toBuffer();
+const favicon = await renderIcon(48).png().toBuffer();
 await writeFile(path.join(target, "favicon-48.png"), favicon);
 const icoHeader = Buffer.alloc(22);
 icoHeader.writeUInt16LE(1, 2);
@@ -28,4 +31,4 @@ icoHeader.writeUInt32LE(favicon.length, 14);
 icoHeader.writeUInt32LE(icoHeader.length, 18);
 await writeFile(path.join(root, "src", "app", "favicon.ico"), Buffer.concat([icoHeader, favicon]));
 
-console.log("Ícones da Lanchonete Benedito gerados.");
+console.log("Ícones da Castro Pires gerados.");

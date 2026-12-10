@@ -4,25 +4,26 @@ import "@fontsource-variable/nunito-sans";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { ConnectionBanner } from "@/components/shared/connection-banner";
+import { STORE_NAME } from "@/lib/brand";
 
 const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ||
   (process.env.VERCEL_URL ? "https://" + process.env.VERCEL_URL : "http://localhost:3000");
 const description =
-  "Consulte o cardápio da Lanchonete Benedito, faça seu pedido e acompanhe pelo site.";
-const socialTitle = "Lanchonete Benedito | Cardápio e pedidos";
+  `Consulte o cardápio da ${STORE_NAME}, faça seu pedido e acompanhe pelo site.`;
+const socialTitle = `${STORE_NAME} | Cardápio e pedidos`;
 const socialImage = "/opengraph-image";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: "Lanchonete Benedito", template: "%s | Lanchonete Benedito" },
+  title: { default: STORE_NAME, template: `%s | ${STORE_NAME}` },
   description,
-  applicationName: "Lanchonete Benedito",
-  keywords: ["Lanchonete Benedito", "cardápio online", "pedidos"],
+  applicationName: STORE_NAME,
+  keywords: [STORE_NAME, "cardápio online", "pedidos"],
   openGraph: {
     type: "website",
     locale: "pt_BR",
-    siteName: "Lanchonete Benedito",
+    siteName: STORE_NAME,
     title: socialTitle,
     description,
     images: [
@@ -30,7 +31,7 @@ export const metadata: Metadata = {
         url: socialImage,
         width: 1200,
         height: 630,
-        alt: "Cardápio online da Lanchonete Benedito",
+        alt: `Cardápio online da ${STORE_NAME}`,
         type: "image/png",
       },
     ],
@@ -41,7 +42,7 @@ export const metadata: Metadata = {
     description,
     images: [socialImage],
   },
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "Lanchonete Benedito" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: STORE_NAME },
   formatDetection: { telephone: false },
 };
 
