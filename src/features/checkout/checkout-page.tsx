@@ -109,6 +109,7 @@ export function CheckoutPage() {
       observacoes: values.observacoes || null,
       itens: items.map((item) => ({
         produto_id: item.produtoId, quantidade: item.quantidade,
+        ...(item.pao ? { tipo_pao_id: item.pao.id } : {}),
         adicionais: item.adicionais.map((extra) => ({ adicional_id: extra.id, quantidade: extra.quantidade })),
         observacoes: item.observacoes || null,
       })),

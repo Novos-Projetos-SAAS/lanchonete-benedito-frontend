@@ -1,6 +1,8 @@
+import type { ProductType } from "@/lib/product-types";
+
+export type { ProductType } from "@/lib/product-types";
 export type BigIntId = string;
 export type Money = string;
-export type ProductType = "CREPE" | "PASTEL" | "PIZZA" | "BEBIDA" | "SUCO" | "ACAI" | "OUTRO";
 export type DeliveryType = "ENTREGA" | "RETIRADA";
 export type OrderStatus =
     | "PENDENTE"
@@ -87,6 +89,15 @@ export interface AdditionalOption {
     max_quantidade_por_item?: number;
 }
 
+export interface BreadOption {
+    id: BigIntId;
+    codigo: string;
+    nome: string;
+    acrescimo: Money | null;
+    ativo: boolean;
+    ordem_exibicao?: number;
+}
+
 export interface Product {
     id: BigIntId;
     categoria_id: BigIntId;
@@ -98,6 +109,7 @@ export interface Product {
     ativo: boolean;
     disponivel_hoje: boolean;
     ordem_exibicao?: number;
+    tipos_pao?: BreadOption[];
     adicionais?: AdditionalOption[];
 }
 
@@ -174,6 +186,7 @@ export interface AddressInput {
 
 export interface OrderItemInput {
     produto_id: BigIntId;
+    tipo_pao_id?: BigIntId | null;
     quantidade: number;
     adicionais: Array<{ adicional_id: BigIntId; quantidade: number }>;
     observacoes?: string | null;

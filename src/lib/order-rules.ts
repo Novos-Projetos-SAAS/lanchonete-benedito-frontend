@@ -1,4 +1,4 @@
-import type { AdditionalOption, DeliveryType, OrderStatus, Product } from "@/types/domain";
+import type { AdditionalOption, BreadOption, DeliveryType, Money, OrderStatus, Product } from "@/types/domain";
 
 export const ORDER_STATUS_SEQUENCES: Record<DeliveryType, OrderStatus[]> = {
   RETIRADA: ["PENDENTE", "EM_PREPARO", "PRONTO_PARA_RETIRADA", "ENTREGUE"],
@@ -18,11 +18,24 @@ export function requiresStatusConfirmation(deliveryType: DeliveryType, currentSt
   return nextStatus === "ENTREGUE" || nextIndex - currentIndex > 1;
 }
 
+export function availableBreadOptions(product?: Pick<Product, "tipos_pao">) {
+  return (product?.tipos_pao ?? []).filter(
+    (bread): bread is BreadOption & { acrescimo: Money } => bread.ativo && bread.acrescimo != null,
+  );
+}
+
 export function validateProductSelection(
   product: Product,
   additionals: Record<string, number>,
+  breadId?: string,
 ) {
   const errors: string[] = [];
+  const breads = availableBreadOptions(product);
+  if (breadId && !breads.some((bread) => bread.id === breadId)) {
+    errors.push("Este pão ficou indisponível. Revise as opções do produto.");
+  } else if (breads.length && !breadId) {
+    errors.push("Escolha um tipo de pão para continuar.");
+  }
   for (const item of product.adicionais || []) {
     const id = item.adicional_id || item.id;
     const quantity = additionals[id] || 0;

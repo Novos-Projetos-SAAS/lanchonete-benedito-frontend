@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Minus, Plus, Save, ShoppingBasket, Trash2 } from "lucide-react";
 import { clearFormFieldError, toFormError, type FormErrorFeedback } from "@/lib/api-errors";
 import { formatCurrency, moneyToCents, centsToMoney } from "@/lib/money";
+import { availableBreadOptions } from "@/lib/order-rules";
 import { queryKeys } from "@/lib/query-keys";
 import { adminService } from "@/services/admin-service";
 import { publicService } from "@/services/public-service";
@@ -51,6 +52,7 @@ export function ManualOrderPage() {
   // Configuração individual: abre ao selecionar um card do catálogo.
   const [productId, setProductId] = useState("");
   const [configOpen, setConfigOpen] = useState(false);
+  const [breadId, setBreadId] = useState("");
   const [additionals, setAdditionals] = useState<Record<string, boolean>>({});
   const [itemQty, setItemQty] = useState(1);
   const [itemNotes, setItemNotes] = useState("");
@@ -80,6 +82,7 @@ export function ManualOrderPage() {
     ? menu.data?.find((category) => category.id === categoryId)?.produtos || []
     : products;
   const selected = products.find((product) => product.id === productId);
+  const breads = availableBreadOptions(selected);
   const storeStatus = useQuery({
     queryKey: queryKeys.storeStatus,
     queryFn: publicService.status,
@@ -108,6 +111,7 @@ export function ManualOrderPage() {
 
   function selectProduct(id: string) {
     setProductId(id);
+    setBreadId("");
     setAdditionals({});
     setItemQty(1);
     setItemNotes("");
@@ -127,8 +131,16 @@ export function ManualOrderPage() {
 
   function addItem() {
     if (!selected) return;
+    const bread = breads.find((option) => option.id === breadId);
+    if (!bread && (breadId || breads.length)) {
+      const message = breadId ? "Este pão ficou indisponível." : "Escolha o pão do item.";
+      if (breadId) setBreadId("");
+      reportError(message, { tipo_pao_id: message });
+      return;
+    }
     const extras = (selected.adicionais || []).filter((item) => additionals[item.id]);
     const unitCents = moneyToCents(selected.preco_base)
+      + moneyToCents(bread?.acrescimo)
       + extras.reduce((sum, item) => sum + moneyToCents(item.preco), 0);
     const priceKnown = selected.preco_base != null && extras.every((item) => item.preco != null);
 
@@ -137,11 +149,12 @@ export function ManualOrderPage() {
       {
         key: crypto.randomUUID(),
         produto_id: selected.id,
+        ...(bread ? { tipo_pao_id: bread.id } : {}),
         quantidade: itemQty,
         adicionais: extras.map((item) => ({ adicional_id: item.id, quantidade: 1 })),
         observacoes: itemNotes || null,
         nome: selected.nome,
-        detalhe: [...extras.map((item) => item.nome)]
+        detalhe: [bread?.nome, ...extras.map((item) => item.nome)]
           .filter(Boolean)
           .join(" · ") || "Configuração padrão",
         unitCents,
@@ -203,6 +216,7 @@ export function ManualOrderPage() {
       observacoes: notes || null,
       itens: items.map((item) => ({
         produto_id: item.produto_id,
+        ...(item.tipo_pao_id ? { tipo_pao_id: item.tipo_pao_id } : {}),
         quantidade: item.quantidade,
         adicionais: item.adicionais,
         observacoes: item.observacoes,
@@ -358,7 +372,7 @@ export function ManualOrderPage() {
         open={configOpen && Boolean(selected)}
         onOpenChange={(open) => { if (!open) closeProduct(); }}
         title={selected ? `Configurar item · ${selected.nome}` : "Configurar item"}
-        description="Configure adicionais, quantidade e observações."
+        description={breads.length ? "Escolha o pão e configure adicionais, quantidade e observações." : "Configure adicionais, quantidade e observações."}
         footer={
           <>
             <Button type="button" variant="ghost" onClick={closeProduct}>Cancelar</Button>
@@ -372,6 +386,23 @@ export function ManualOrderPage() {
           {selected && (
             <>
               <p className="manual-order-config__name">{selected.nome}</p>
+              {breads.length > 0 ? (
+                <Field label="Pão" htmlFor="manual-bread" required error={error?.fields.tipo_pao_id}>
+                  <Select id="manual-bread" value={breadId} onChange={(event) => {
+                    setBreadId(event.target.value);
+                    clearError("tipo_pao_id");
+                  }}>
+                    <option value="">Selecione o pão</option>
+                    {breads.map((bread) => (
+                      <option key={bread.id} value={bread.id}>
+                        {bread.nome}{moneyToCents(bread.acrescimo) ? ` (+ ${formatCurrency(bread.acrescimo)})` : ""}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ) : error?.fields.tipo_pao_id && (
+                <p className="field__error" role="alert">{error.fields.tipo_pao_id}</p>
+              )}
               <ProductOptions
                 product={selected}
                 additionals={additionals}

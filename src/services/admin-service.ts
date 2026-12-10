@@ -29,7 +29,12 @@ export interface InfinitepayConfigurationPatch {
 }
 export interface ProductLinks {
     produto_id: string;
+    tipos_pao: Array<{ tipo_pao_id: string; ativo: boolean; codigo: string; nome: string; acrescimo: string | null }>;
     adicionais: Array<{ adicional_id: string; max_quantidade_por_item: number; ativo: boolean; nome: string; preco: string; disponivel_hoje: boolean; deletado_em: string | null }>;
+}
+interface ProductLinksInput {
+    tipos_pao: Array<Pick<ProductLinks["tipos_pao"][number], "tipo_pao_id" | "ativo">>;
+    adicionais: Array<Pick<ProductLinks["adicionais"][number], "adicional_id" | "max_quantidade_por_item" | "ativo">>;
 }
 function search(params: Record<string, string | number | boolean | undefined>) {
     const query = new URLSearchParams();
@@ -72,7 +77,8 @@ export const adminService = {
     reactivateProduct: (id: string) => apiRequest<AdminRecord>(`/admin/produtos/${id}/reativar`, { method: "POST", csrf: true }),
     restoreProduct: (id: string) => apiRequest<AdminRecord>(`/admin/produtos/${id}/restaurar`, { method: "POST", csrf: true }),
     productLinks: (id: string) => apiRequest<ProductLinks>(`/admin/produtos/${id}/vinculos`),
-    replaceProductAdditionals: (id: string, adicionais: Array<{ adicional_id: string; max_quantidade_por_item: number; ativo: boolean }>) => apiRequest(`/admin/produtos/${id}/adicionais`, { method: "PUT", body: { adicionais }, csrf: true }),
+    replaceProductLinks: (id: string, body: ProductLinksInput) => apiRequest<ProductLinks>(`/admin/produtos/${id}/vinculos`, { method: "PUT", body, csrf: true }),
+    replaceProductAdditionals: (id: string, adicionais: ProductLinksInput["adicionais"]) => apiRequest(`/admin/produtos/${id}/adicionais`, { method: "PUT", body: { adicionais }, csrf: true }),
     dashboard: (start: string, end: string) => apiRequest<AdminRecord>(`/admin/dashboard${search({ data_inicio: start, data_fim: end })}`),
     orders: (params: Record<string, string | number | boolean | undefined>) => apiRequest<PaginatedData<OrderSummary>>(`/admin/pedidos${search({ page: 1, limit: 10, ...params })}`),
     order: (id: string) => apiRequest<OrderSummary>(`/admin/pedidos/${id}`),

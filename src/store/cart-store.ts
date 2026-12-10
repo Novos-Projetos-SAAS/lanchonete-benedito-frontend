@@ -19,13 +19,14 @@ export interface CartItem {
   tipo: ProductType;
   precoBase: Money;
   quantidade: number;
+  pao?: { id: BigIntId; nome: string; acrescimo: Money };
   adicionais: CartAdditional[];
   observacoes?: string;
 }
 
 function itemKey(item: Omit<CartItem, "key" | "quantidade">) {
   const additions = [...item.adicionais].sort((a, b) => a.id.localeCompare(b.id)).map((a) => `${a.id}:${a.quantidade}`).join("|");
-  return [item.produtoId, additions, item.observacoes?.trim() || ""].join("::");
+  return [item.produtoId, ...(item.pao ? [`pao:${item.pao.id}`] : []), additions, item.observacoes?.trim() || ""].join("::");
 }
 
 interface CartState {
@@ -68,7 +69,7 @@ export const useCartStore = create<CartState>()(
 );
 
 export function cartItemUnitCents(item: CartItem) {
-  return moneyToCents(item.precoBase) + item.adicionais.reduce((sum, additional) => sum + moneyToCents(additional.preco) * additional.quantidade, 0);
+  return moneyToCents(item.precoBase) + moneyToCents(item.pao?.acrescimo) + item.adicionais.reduce((sum, additional) => sum + moneyToCents(additional.preco) * additional.quantidade, 0);
 }
 
 export function cartTotalCents(items: CartItem[]) {

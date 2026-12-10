@@ -7,11 +7,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, Edit3, Plus, Power, RefreshCw, RotateCcw, Search, Settings2, Trash2 } from "lucide-react";
 import { adminService, type AdminRecord } from "@/services/admin-service";
 import { queryKeys } from "@/lib/query-keys";
+import { PRODUCT_TYPE_OPTIONS } from "@/lib/product-types";
+import { formatCurrency } from "@/lib/money";
 import { ApiError } from "@/lib/api-client";
 import { apiErrorMessage, clearFormFieldError, toFormError, type FormErrorFeedback } from "@/lib/api-errors";
 import { Badge, Button, Checkbox, ConfirmDialog, Dialog, EmptyState, ErrorState, Field, FormErrorSummary, Input, PageHeader, Pagination, ResponsiveTable, RowActions, Select, Skeleton, Textarea } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { PermissionGate } from "@/components/shared/permission-gate";
+import { useAuth } from "@/features/auth/auth-provider";
 
 export interface ResourceField { name: string; label: string; type?: "text" | "number" | "money" | "url" | "textarea" | "boolean" | "select"; required?: boolean; hint?: string; options?: Array<{ value: string; label: string }>; source?: "categories" }
 export interface ResourceConfig { resource: string; title: string; eyebrow: string; description: string; listPermission: string; managePermission: string; fields: ResourceField[]; primaryField?: string; guidance?: string }
@@ -119,31 +122,146 @@ function ResourceInput({ field, value, error, options, onChange }: { field: Reso
   return <Field label={field.label} htmlFor={id} required={field.required} hint={field.hint} error={error}><Input id={id} type={field.type === "number" ? "number" : field.type === "url" ? "url" : "text"} inputMode={field.type === "number" ? "numeric" : field.type === "money" ? "decimal" : undefined} required={field.required} value={String(value ?? "")} onChange={(event) => onChange(field.type === "number" ? Number(event.target.value) : event.target.value)} /></Field>;
 }
 
+async function listAssociationOptions(resource: string, params: { ativo?: boolean } = {}) {
+  const first = await adminService.listResource(resource, { ...params, limit: 100 });
+  const rest = await Promise.all(Array.from(
+    { length: Math.max(0, first.pagination.total_pages - 1) },
+    (_, index) => adminService.listResource(resource, { ...params, limit: 100, page: index + 2 }),
+  ));
+  return [...first.items, ...rest.flatMap((page) => page.items)];
+}
+
 function ProductAssociations({ product }: { product: AdminRecord }) {
   const [open, setOpen] = useState(false);
-  const [extras, setExtras] = useState<Record<string, number>>({});
+  const [breadChanges, setBreadChanges] = useState<Record<string, boolean>>({});
+  const [extraChanges, setExtraChanges] = useState<Record<string, string | null>>({});
   const [formError, setFormError] = useState<FormErrorFeedback | null>(null);
+  const { hasPermission } = useAuth();
+  const canChooseBread = hasPermission("paes.listar");
   const { toast } = useToast();
   const client = useQueryClient();
-  const extraList = useQuery({ queryKey: queryKeys.resource("adicionais", { ativo: true }), queryFn: () => adminService.listResource("adicionais", { ativo: true, limit: 100 }), enabled: false });
-  const links = useQuery({ queryKey: ["product-links", product.id], queryFn: () => adminService.productLinks(product.id), enabled: false });
+  const linkKey = ["product-links", product.id];
+  const links = useQuery({ queryKey: linkKey, queryFn: () => adminService.productLinks(product.id), enabled: open, staleTime: 0 });
+  const breadList = useQuery({
+    queryKey: queryKeys.resource("tipos-pao", { associationOptions: true }),
+    queryFn: () => listAssociationOptions("tipos-pao"),
+    enabled: open && canChooseBread,
+  });
+  const extraList = useQuery({
+    queryKey: queryKeys.resource("adicionais", { associationOptions: true, ativo: true }),
+    queryFn: () => listAssociationOptions("adicionais", { ativo: true }),
+    enabled: open,
+  });
+  const currentBreads = new Map(links.data?.tipos_pao?.map(({ tipo_pao_id, ativo }) => [tipo_pao_id, { tipo_pao_id, ativo }]));
+  const currentExtras = new Map(links.data?.adicionais.map(({ adicional_id, max_quantidade_por_item, ativo }) => [adicional_id, { adicional_id, max_quantidade_por_item, ativo }]));
+  const save = useMutation({
+    mutationFn: () => {
+      const extras = new Map(currentExtras);
+      for (const [id, max] of Object.entries(extraChanges)) {
+        if (max === null) extras.delete(id);
+        else extras.set(id, { adicional_id: id, max_quantidade_por_item: Number(max), ativo: true });
+      }
+      const adicionais = [...extras.values()];
+      if (!canChooseBread) return adminService.replaceProductAdditionals(product.id, adicionais);
+
+      const breads = new Map(currentBreads);
+      for (const [id, active] of Object.entries(breadChanges)) {
+        if (active) breads.set(id, { tipo_pao_id: id, ativo: true });
+        else breads.delete(id);
+      }
+      return adminService.replaceProductLinks(product.id, { tipos_pao: [...breads.values()], adicionais });
+    },
+    onSuccess: async () => {
+      toast({ tone: "success", title: "Opções do produto atualizadas" });
+      setOpen(false);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.menu }),
+        client.invalidateQueries({ queryKey: queryKeys.product(product.id) }),
+        client.invalidateQueries({ queryKey: linkKey }),
+      ]);
+    },
+    onError: (error) => setFormError(toFormError(error, { fallback: "Não foi possível salvar os vínculos." })),
+  });
+
   function handleOpenChange(next: boolean) {
+    if (save.isPending) return;
     setOpen(next);
     if (!next) return;
     setFormError(null);
-    setExtras({});
-    void Promise.all([extraList.refetch(), links.refetch()]).then(([, linkResult]) => {
-      if (linkResult.data) setExtras(Object.fromEntries(linkResult.data.adicionais.map((item) => [item.adicional_id, item.ativo ? item.max_quantidade_por_item : 0])));
-    });
+    setBreadChanges({});
+    setExtraChanges({});
   }
-  const save = useMutation({
-    mutationFn: () => adminService.replaceProductAdditionals(product.id, Object.entries(extras).filter(([, max]) => max > 0).map(([adicional_id, max_quantidade_por_item]) => ({ adicional_id, max_quantidade_por_item, ativo: true }))),
-    onSuccess: async () => { toast({ tone: "success", title: "Adicionais atualizados" }); setOpen(false); await Promise.all([client.invalidateQueries({ queryKey: queryKeys.menu }), client.invalidateQueries({ queryKey: queryKeys.product(product.id) }), client.invalidateQueries({ queryKey: ["product-links", product.id] })]); },
-    onError: (error) => setFormError(toFormError(error, { fallback: "Não foi possível atualizar os adicionais." })),
-  });
-  const loading = links.isFetching || extraList.isFetching;
-  const failed = links.isError || extraList.isError;
-  return <Dialog open={open} onOpenChange={handleOpenChange} trigger={<Button variant="secondary" size="sm"><Settings2 aria-hidden /> Adicionais</Button>} title={`Adicionais de ${String(product.nome || "produto")}`} description="Salvar substitui todos os vínculos de adicionais." footer={<><Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button><Button loading={save.isPending} disabled={loading || failed || !links.data} onClick={() => save.mutate()}>Salvar vínculos</Button></>}><div className="stack"><FormErrorSummary error={formError} focusFirstField={false} />{failed ? <ErrorState compact title="Vínculos indisponíveis" description="Nada foi alterado. Feche e tente novamente." /> : loading ? <p className="muted">Carregando adicionais…</p> : <div><h3>Adicionais e limite por item</h3>{extraList.data?.items.map((extra) => <div className="association-row" key={extra.id}><Checkbox checked={(extras[extra.id] || 0) > 0} onChange={(event) => setExtras((current) => ({ ...current, [extra.id]: event.target.checked ? 1 : 0 }))}>{String(extra.nome)}</Checkbox>{(extras[extra.id] || 0) > 0 && <label>Máximo <Input type="number" min={1} max={20} value={extras[extra.id]} onChange={(event) => setExtras((current) => ({ ...current, [extra.id]: Number(event.target.value) }))} /></label>}</div>)}</div>}</div></Dialog>;
+
+  const loading = links.isFetching || extraList.isFetching || (canChooseBread && breadList.isFetching);
+  const failed = links.isError || extraList.isError || (canChooseBread && (breadList.isError || Boolean(links.data && !Array.isArray(links.data.tipos_pao))));
+  const ready = Boolean(links.data && extraList.data && (!canChooseBread || breadList.data));
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      trigger={<Button variant="secondary" size="sm"><Settings2 aria-hidden /> Opções</Button>}
+      title={`${canChooseBread ? "Pães e adicionais" : "Adicionais"} de ${String(product.nome || "produto")}`}
+      description="Salvar substitui os vínculos deste produto pelas opções selecionadas."
+      footer={<>
+        <Button variant="ghost" disabled={save.isPending} onClick={() => handleOpenChange(false)}>Cancelar</Button>
+        <Button loading={save.isPending} disabled={loading || failed || !ready} onClick={() => save.mutate()}>Salvar vínculos</Button>
+      </>}
+    >
+      <div className="stack">
+        <FormErrorSummary error={formError} focusFirstField={false} />
+        {failed ? (
+          <ErrorState compact title="Vínculos indisponíveis" description="Feche e abra as opções para tentar carregar de novo." />
+        ) : loading || !ready ? (
+          <p className="muted" role="status">Carregando opções…</p>
+        ) : <>
+          {canChooseBread && <div>
+            <h3>Pães permitidos</h3>
+            <p className="muted">Somente pães ativos e com acréscimo válido aparecem para o cliente.</p>
+            {breadList.data?.length === 0 && <p className="muted">Cadastre um tipo de pão na aba Pães.</p>}
+            {breadList.data?.map((bread) => (
+              <div key={bread.id}>
+                <Checkbox
+                  checked={breadChanges[bread.id] ?? currentBreads.get(bread.id)?.ativo ?? false}
+                  disabled={save.isPending}
+                  onChange={(event) => setBreadChanges({ ...breadChanges, [bread.id]: event.target.checked })}
+                >
+                  {String(bread.nome)}{bread.acrescimo == null ? " · Acréscimo pendente" : ` + ${formatCurrency(bread.acrescimo)}`}
+                  {bread.ativo === false && " · Inativo"}
+                </Checkbox>
+              </div>
+            ))}
+          </div>}
+          <div>
+            <h3>Adicionais e limite por item</h3>
+            {extraList.data?.length === 0 && <p className="muted">Nenhum adicional ativo cadastrado.</p>}
+            {extraList.data?.map((extra) => {
+              const change = extraChanges[extra.id];
+              const existing = currentExtras.get(extra.id);
+              const selected = change === undefined ? Boolean(existing?.ativo) : change !== null;
+              const max = change ?? existing?.max_quantidade_por_item ?? 1;
+              return <div className="association-row" key={extra.id}>
+                <Checkbox
+                  checked={selected}
+                  disabled={save.isPending}
+                  onChange={(event) => setExtraChanges({ ...extraChanges, [extra.id]: event.target.checked ? "1" : null })}
+                >{String(extra.nome)}</Checkbox>
+                {selected && <label>Máximo <Input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={max}
+                  aria-label={`Máximo de ${String(extra.nome)} por item`}
+                  disabled={save.isPending}
+                  onChange={(event) => setExtraChanges({ ...extraChanges, [extra.id]: event.target.value })}
+                /></label>}
+              </div>;
+            })}
+          </div>
+        </>}
+      </div>
+    </Dialog>
+  );
 }
 
 export const resourceConfigs: Record<string, ResourceConfig> = {
@@ -163,7 +281,7 @@ export const resourceConfigs: Record<string, ResourceConfig> = {
     ],
   },
   categorias: { resource: "categorias", title: "Categorias", eyebrow: "Organização do cardápio", description: "Agrupe itens para o cliente encontrar o que quer sem esforço.", listPermission: "categorias.listar", managePermission: "categorias.gerenciar", fields: [{ name: "nome", label: "Nome", required: true }, { name: "slug", label: "Slug", required: true, hint: "Minúsculas, números e hífen. Ex.: crepes-doces" }, { name: "descricao", label: "Descrição", type: "textarea" }, { name: "ordem_exibicao", label: "Ordem", type: "number" }, { name: "ativo", label: "Categoria ativa", type: "boolean" }] },
-  produtos: { resource: "produtos", title: "Produtos", eyebrow: "Cardápio operacional", description: "Cadastre preços, disponibilidade e apresentação dos itens.", listPermission: "produtos.listar", managePermission: "produtos.gerenciar", guidance: "Cadastre um preço, associe os adicionais desejados e ative o produto quando estiver pronto.", fields: [{ name: "categoria_id", label: "Categoria", type: "select", source: "categories", required: true }, { name: "nome", label: "Nome", required: true }, { name: "descricao", label: "Descrição", type: "textarea" }, { name: "tipo", label: "Tipo", type: "select", required: true, options: [{ value: "CREPE", label: "Crepe" }, { value: "PASTEL", label: "Pastel" }, { value: "PIZZA", label: "Pizza" }, { value: "BEBIDA", label: "Bebida" }, { value: "SUCO", label: "Suco" }, { value: "ACAI", label: "Açaí" }, { value: "OUTRO", label: "Outro" }] }, { name: "preco_base", label: "Preço base", type: "money", hint: "Decimal com ponto. Ex.: 18.50" }, { name: "imagem_url", label: "URL da imagem", type: "url" }, { name: "ordem_exibicao", label: "Ordem", type: "number" }, { name: "disponivel_hoje", label: "Disponível hoje", type: "boolean" }] },
+  produtos: { resource: "produtos", title: "Produtos", eyebrow: "Cardápio operacional", description: "Cadastre preços, disponibilidade e apresentação dos itens.", listPermission: "produtos.listar", managePermission: "produtos.gerenciar", guidance: "Cadastre um preço, associe os adicionais desejados e ative o produto quando estiver pronto.", fields: [{ name: "categoria_id", label: "Categoria", type: "select", source: "categories", required: true }, { name: "nome", label: "Nome", required: true }, { name: "descricao", label: "Descrição", type: "textarea" }, { name: "tipo", label: "Tipo do produto", type: "select", required: true, options: PRODUCT_TYPE_OPTIONS, hint: "Use Lanche para hambúrguer e Porção para batata frita." }, { name: "preco_base", label: "Preço base", type: "money", hint: "Decimal com ponto. Ex.: 18.50" }, { name: "imagem_url", label: "URL da imagem", type: "url" }, { name: "ordem_exibicao", label: "Ordem", type: "number" }, { name: "disponivel_hoje", label: "Disponível hoje", type: "boolean" }] },
   adicionais: { resource: "adicionais", title: "Adicionais", eyebrow: "Complementos", description: "Gerencie complementos, preços e disponibilidade do dia.", listPermission: "adicionais.listar", managePermission: "adicionais.gerenciar", fields: [{ name: "nome", label: "Nome", required: true }, { name: "descricao", label: "Descrição", type: "textarea" }, { name: "preco", label: "Preço", type: "money", required: true }, { name: "ordem_exibicao", label: "Ordem", type: "number" }, { name: "ativo", label: "Adicional ativo", type: "boolean" }, { name: "disponivel_hoje", label: "Disponível hoje", type: "boolean" }] },
   "metodos-pagamento": { resource: "metodos-pagamento", title: "Formas de pagamento", eyebrow: "Recebimento", description: "Mostre ao cliente somente as formas que a loja aceita.", listPermission: "metodos_pagamento.listar", managePermission: "metodos_pagamento.gerenciar", fields: [{ name: "codigo", label: "Código", required: true, hint: "Maiúsculas e sublinhado. Ex.: PIX" }, { name: "nome", label: "Nome", required: true }, { name: "ordem_exibicao", label: "Ordem", type: "number" }, { name: "ativo", label: "Forma ativa", type: "boolean" }] },
 };

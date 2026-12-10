@@ -8,6 +8,7 @@ import { ArrowLeft, BarChart3, BookOpen, CalendarDays, ChevronLeft, ChevronRight
 import { apiErrorMessage } from "@/lib/api-errors";
 import { formatDateTime, localDate } from "@/lib/date";
 import { formatCurrency } from "@/lib/money";
+import { PRODUCT_TYPE_OPTIONS } from "@/lib/product-types";
 import { adminService } from "@/services/admin-service";
 import type { ReportColumnConfig, ReportFilterConfig, ReportMetadata, ReportPreview } from "@/types/domain";
 import { Button, Card, EmptyState, ErrorState, Field, Input, PageHeader, Select, Skeleton } from "@/components/ui";
@@ -32,7 +33,7 @@ const staticOptions: Record<string, Array<{ value: string; label: string }>> = {
   status_pagamento: [{ value: "PENDENTE", label: "Pendente" }, { value: "PAGO", label: "Pago" }, { value: "ESTORNADO", label: "Estornado" }],
   tipo_entrega: [{ value: "ENTREGA", label: "Entrega" }, { value: "RETIRADA", label: "Retirada" }],
   canal_pedido: [{ value: "WEB", label: "Site" }, { value: "PAINEL", label: "Painel" }],
-  tipo_produto: [{ value: "CREPE", label: "Crepe" }, { value: "PASTEL", label: "Pastel" }, { value: "PIZZA", label: "Pizza" }, { value: "BEBIDA", label: "Bebida" }, { value: "SUCO", label: "Suco" }, { value: "ACAI", label: "Açaí" }, { value: "OUTRO", label: "Outro" }],
+  tipo_produto: PRODUCT_TYPE_OPTIONS,
 };
 
 function parseDate(value: unknown) {
