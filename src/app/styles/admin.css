@@ -867,6 +867,7 @@
   .admin-shell--workspace .manual-order-workspace .manual-workspace > .catalog-categories {
     display: block;
     position: relative;
+    inset: auto;
     grid-column: 1;
     grid-row: 1;
     align-self: start;
