@@ -5,7 +5,7 @@
   "total": 45,
   "prontas": 29,
   "pendentes": 16,
-  "observacao": "URL absoluta preparada; acessibilidade HTTP depende da publicação do frontend e da proteção de acesso da Vercel.",
+  "observacao": "29 URLs publicadas na produção e verificadas por HTTP 200, image/webp e tamanho esperado em 11/12/2026; 16 itens permanecem sem imagem.",
   "produtos": [
     {
       "categoria": "lanches",
