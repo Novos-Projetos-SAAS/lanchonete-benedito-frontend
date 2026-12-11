@@ -10,6 +10,7 @@ import { attendanceService } from "@/services/attendance-service";
 import type { DiningTable, OpenTabInput, TableState } from "@/types/attendance";
 import { ActionError, AttendancePager, definitiveRejection, QueryPanel, StateTag, tableLabels, useAttendanceAction } from "./attendance-shared";
 import styles from "./attendance.module.css";
+import { AttendanceConnection } from "./attendance-connection";
 
 export function OpenTabDialog({ mesa, onClose }: { mesa?: DiningTable; onClose: () => void }) {
   const router = useRouter();
@@ -70,6 +71,7 @@ export function TableListPage() {
   const query = useQuery({ queryKey: ["attendance", "tables", page, state], queryFn: () => attendanceService.tables(page, state), refetchInterval: 15000 });
   return <div className={styles.workspace}>
     <PageHeader eyebrow="Atendimento" title="Mesas" description="Acompanhe a ocupação e abra comandas." actions={hasPermission("mesas.gerenciar") && <Button onClick={() => setEditing(null)}>Nova mesa</Button>} />
+    <AttendanceConnection />
     <div className={styles.toolbar}>
       <Field label="Situação" htmlFor="table-state"><Select id="table-state" value={state} onChange={(e) => { setState(e.target.value as TableState | ""); setPage(1); }}><option value="">Todas</option>{Object.entries(tableLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Select></Field>
       <Button variant="secondary" onClick={() => void query.refetch()}>Atualizar</Button>

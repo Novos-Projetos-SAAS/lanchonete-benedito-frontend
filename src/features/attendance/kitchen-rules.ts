@@ -1,0 +1,7 @@
+import type { KitchenStatus, NextKitchenStatus } from "@/types/attendance";
+export const kitchenLabels: Record<KitchenStatus, string> = { PENDENTE: "Aguardando preparo", EM_PREPARO: "Em preparo", PRONTO_PARA_RETIRADA: "Pronto para servir" };
+export const nextKitchenAction: Record<KitchenStatus, { status: NextKitchenStatus; label: string }> = {
+  PENDENTE: { status: "EM_PREPARO", label: "Iniciar preparo" },
+  EM_PREPARO: { status: "PRONTO_PARA_RETIRADA", label: "Marcar pronto" },
+  PRONTO_PARA_RETIRADA: { status: "ENTREGUE", label: "Confirmar servido" },
+};

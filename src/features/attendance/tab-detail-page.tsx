@@ -13,6 +13,7 @@ import type { ConsumptionTab, TabOrder } from "@/types/attendance";
 import { ActionError, AttendancePager, QueryPanel, StateTag, useAttendanceAction } from "./attendance-shared";
 import { TabLaunch } from "./tab-launch";
 import styles from "./attendance.module.css";
+import { AttendanceConnection } from "./attendance-connection";
 
 function TransferDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () => void }) {
   const [page, setPage] = useState(1);
@@ -35,19 +36,21 @@ function TransferDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () => 
 
 function CancelDialog({ tab, order, onClose }: { tab: ConsumptionTab; order?: TabOrder; onClose: () => void }) {
   const [reason, setReason] = useState("");
+  const [kitchenAware, setKitchenAware] = useState(false);
   const action = useAttendanceAction();
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!reason.trim()) return;
     const base = { motivo: reason.trim(), versao: tab.versao };
-    if (order) void action.run(() => attendanceService.cancelOrder(tab.id, order.id, { ...base, versao_pedido: order.versao }), onClose);
+    if (order) void action.run(() => attendanceService.cancelOrder(tab.id, order.id, { ...base, versao_pedido: order.versao, cozinha_ciente: kitchenAware }), onClose);
     else void action.run(() => attendanceService.cancel(tab.id, base), onClose);
   }
   return <Dialog open onOpenChange={(open) => { if (!open && !action.saving) onClose(); }} title={order ? `Cancelar pedido #${order.id}` : `Cancelar comanda #${tab.id}`} description="A operação será registrada no histórico. O servidor verifica se o cancelamento é permitido.">
     <form className={styles.form} onSubmit={submit}>
       <Field label="Justificativa" htmlFor="attendance-cancel-reason" required><Input id="attendance-cancel-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} required disabled={action.saving} /></Field>
+      {order && <label><input type="checkbox" checked={kitchenAware} onChange={(event) => setKitchenAware(event.target.checked)} disabled={action.saving} /> Confirmo que avisei a cozinha e interrompi a produção, se iniciada ou impressa.</label>}
       <ActionError message={action.error} />
-      <Button type="submit" variant="danger" loading={action.saving} disabled={!reason.trim()}>Confirmar cancelamento</Button>
+      <Button type="submit" variant="danger" loading={action.saving} disabled={!reason.trim() || (!!order && order.status !== "PENDENTE" && !kitchenAware)}>Confirmar cancelamento</Button>
     </form>
   </Dialog>;
 }
@@ -93,6 +96,7 @@ export function TabDetailPage() {
   if (!validId) return <EmptyState title="Identificação inválida" description="Volte à listagem de comandas." action={<Button asChild><Link href="/admin/comandas">Comandas</Link></Button>} />;
   return <div className={styles.workspace}>
     <PageHeader eyebrow="Atendimento" title={`Comanda #${id}`} description="Consulte o consumo e registre novos lançamentos." actions={<Button asChild variant="secondary"><Link href="/admin/comandas">Voltar às comandas</Link></Button>} />
+    <AttendanceConnection />
     <QueryPanel pending={query.isPending} failed={query.isError && !tab} retry={() => void query.refetch()}>
       {tab && <>
         {query.isError && <p className={styles.notice} role="alert">Não foi possível atualizar a comanda. Confira a conexão antes de iniciar outra operação.</p>}
@@ -104,7 +108,7 @@ export function TabDetailPage() {
             {tab.status === "ABERTA" && hasPermission("comandas.cancelar") && Number(tab.total) === 0 && <Button variant="danger" onClick={() => setCancel({ tab })}>Cancelar comanda</Button>}
           </div>
           {tab.motivo_cancelamento && <p>{tab.motivo_cancelamento}</p>}
-          <p className={styles.notice}>Recebimento, fechamento financeiro e impressão ainda não estão disponíveis neste módulo.</p>
+          <p className={styles.notice}>Impressão por lançamento conforme configuração da loja. Recebimento e fechamento financeiro ainda não estão disponíveis.</p>
         </Card>
         <div className={styles.split}>
           <Card className={styles.stack}>
@@ -113,7 +117,7 @@ export function TabDetailPage() {
               {!orders.data?.items.length && <EmptyState compact title="Nenhum pedido nesta página" description="Os lançamentos aparecerão aqui." />}
               {orders.data?.items.map((order) => <div key={order.id} className={styles.stack}>
                 <div className={styles.line}><div><strong>Pedido #{order.id}</strong><p><StatusBadge status={order.status} /></p><small>{formatDateTime(order.criado_em)}</small></div><strong>{formatCurrency(order.total)}</strong></div>
-                <div className={styles.actions}><Button variant="secondary" size="sm" onClick={() => setPreview(order)}>Ver itens</Button>{tab.status === "ABERTA" && order.status === "PENDENTE" && hasPermission("comandas.cancelar_pedido") && <Button size="sm" variant="danger" onClick={() => setCancel({ tab, order })}>Cancelar pedido</Button>}</div>
+                <div className={styles.actions}><Button variant="secondary" size="sm" onClick={() => setPreview(order)}>Ver itens</Button>{tab.status === "ABERTA" && ["PENDENTE", "EM_PREPARO", "PRONTO_PARA_RETIRADA"].includes(order.status) && hasPermission("comandas.cancelar_pedido") && <Button size="sm" variant="danger" onClick={() => setCancel({ tab, order })}>Cancelar pedido</Button>}</div>
               </div>)}
               <AttendancePager pagination={orders.data?.pagination} onPage={setPage} />
             </QueryPanel>

@@ -56,7 +56,7 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
   }
   return <Card className={styles.stack}>
     <h2>Lançar consumo</h2>
-    <p className="muted">Selecione os produtos. O preço final é calculado pelo servidor; nenhum pagamento ou envio à cozinha será realizado nesta etapa.</p>
+    <p className="muted">Selecione os produtos. O preço final é calculado pelo servidor; o lançamento entra na fila de cozinha e pode gerar impressão automática conforme a configuração da loja. O pagamento permanece pendente.</p>
     <QueryPanel pending={menu.isPending} failed={menu.isError} retry={() => void menu.refetch()}>
       <Field label="Buscar produto" htmlFor="attendance-search"><Input id="attendance-search" value={search} onChange={(e) => setSearch(e.target.value)} disabled={locked} /></Field>
       {!visible.length ? <EmptyState compact title="Nenhum produto disponível" description="Confira o cardápio ou a busca." /> : <div className={styles.productGrid}>

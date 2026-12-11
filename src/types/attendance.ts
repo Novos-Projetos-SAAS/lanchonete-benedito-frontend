@@ -44,6 +44,14 @@ export interface TabOrderDetail extends TabOrder {
     adicionais: Array<{ id: BigIntId; nome_snapshot: string; quantidade_por_unidade: number }>;
   }>;
 }
+export type KitchenStatus = 'PENDENTE' | 'EM_PREPARO' | 'PRONTO_PARA_RETIRADA';
+export type NextKitchenStatus = 'EM_PREPARO' | 'PRONTO_PARA_RETIRADA' | 'ENTREGUE';
+export interface KitchenOrder extends Pick<TabOrder, 'id' | 'comanda_id' | 'versao' | 'criado_em' | 'observacoes'> {
+  status: KitchenStatus;
+  comanda_versao: number;
+  mesa_numero: string | null;
+  itens: Array<Omit<TabOrderDetail['itens'][number], 'subtotal'>>;
+}
 export interface TabHistory {
   id: BigIntId;
   usuario_id: BigIntId;

@@ -12,6 +12,7 @@ import type { TabStatus } from "@/types/attendance";
 import { AttendancePager, QueryPanel, StateTag, tabLabels } from "./attendance-shared";
 import { OpenTabDialog } from "./table-list-page";
 import styles from "./attendance.module.css";
+import { AttendanceConnection } from "./attendance-connection";
 
 export function TabListPage() {
   const { hasPermission } = useAuth();
@@ -21,6 +22,7 @@ export function TabListPage() {
   const query = useQuery({ queryKey: ["attendance", "tabs", page, status], queryFn: () => attendanceService.tabs(page, status), refetchInterval: 15000 });
   return <div className={styles.workspace}>
     <PageHeader eyebrow="Atendimento" title="Comandas" description="Consumo presencial e contas individuais." actions={hasPermission("comandas.abrir") && <Button onClick={() => setOpening(true)}>Comanda individual</Button>} />
+    <AttendanceConnection />
     <div className={styles.toolbar}>
       <Field label="Estado" htmlFor="tab-status"><Select id="tab-status" value={status} onChange={(e) => { setStatus(e.target.value as TabStatus | ""); setPage(1); }}><option value="">Todas</option>{Object.entries(tabLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Select></Field>
       <Button variant="secondary" onClick={() => void query.refetch()}>Atualizar</Button>
