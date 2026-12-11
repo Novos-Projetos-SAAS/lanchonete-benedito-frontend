@@ -1,0 +1,29 @@
+import { apiRequest } from "@/lib/api-client";
+import type { PaginatedData } from "@/types/api";
+import type { ConsumptionTab, DiningTable, LaunchTabInput, LaunchTabResult, OpenTabInput, TableInput, TableState, TabHistory, TabOrder, TabOrderDetail, TabStatus } from "@/types/attendance";
+
+const root = "/admin";
+const tabPath = (id: string) => `${root}/comandas/${encodeURIComponent(id)}`;
+const orderPath = (id: string, order: string) => `${tabPath(id)}/pedidos/${encodeURIComponent(order)}`;
+const query = (page: number, filter?: [string, string]) => {
+  const params = new URLSearchParams({ page: String(page), limit: "20" });
+  if (filter?.[1]) params.set(...filter);
+  return `?${params.toString()}`;
+};
+const post = <T>(path: string, body: unknown) => apiRequest<T>(path, { method: "POST", body, csrf: true });
+
+export const attendanceService = {
+  tables: (page = 1, state?: TableState | "") => apiRequest<PaginatedData<DiningTable>>(`${root}/mesas${query(page, ["situacao", state ?? ""])}`),
+  createTable: (body: TableInput) => post<DiningTable>(`${root}/mesas`, body),
+  updateTable: (id: string, body: Partial<TableInput>) => apiRequest<DiningTable>(`${root}/mesas/${encodeURIComponent(id)}`, { method: "PATCH", body, csrf: true }),
+  tabs: (page = 1, status?: TabStatus | "") => apiRequest<PaginatedData<ConsumptionTab>>(`${root}/comandas${query(page, ["status", status ?? ""])}`),
+  detail: (id: string) => apiRequest<ConsumptionTab>(tabPath(id)),
+  open: (body: OpenTabInput) => post<ConsumptionTab>(`${root}/comandas`, body),
+  transfer: (id: string, body: { mesa_id: string | null; versao: number }) => post<ConsumptionTab>(`${tabPath(id)}/transferir`, body),
+  cancel: (id: string, body: { motivo: string; versao: number }) => post<ConsumptionTab>(`${tabPath(id)}/cancelar`, body),
+  history: (id: string, page = 1) => apiRequest<PaginatedData<TabHistory>>(`${tabPath(id)}/historico${query(page)}`),
+  orders: (id: string, page = 1) => apiRequest<PaginatedData<TabOrder>>(`${tabPath(id)}/pedidos${query(page)}`),
+  order: (id: string, order: string) => apiRequest<TabOrderDetail>(orderPath(id, order)),
+  launch: (id: string, body: LaunchTabInput) => post<LaunchTabResult>(`${tabPath(id)}/pedidos`, body),
+  cancelOrder: (id: string, order: string, body: { versao: number; versao_pedido: number; motivo: string }) => post<unknown>(`${orderPath(id, order)}/cancelar`, body),
+};

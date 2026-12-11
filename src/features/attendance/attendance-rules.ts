@@ -1,0 +1,37 @@
+import { availableBreadOptions, isAdditionalAvailable, validateProductSelection } from "@/lib/order-rules";
+import { moneyToCents } from "@/lib/money";
+import type { OrderItemInput, Product } from "@/types/domain";
+
+export interface ConsumptionDraft extends OrderItemInput {
+  key: string;
+  name: string;
+  description: string;
+  unitCents: number;
+}
+
+export function buildConsumptionItem(product: Product, breadId: string, extras: Record<string, number>, quantity: number, notes: string): Omit<ConsumptionDraft, "key"> {
+  if (!product.ativo || !product.disponivel_hoje || product.preco_base == null) throw new Error("Produto indisponível.");
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) throw new Error("Informe de 1 a 50 unidades.");
+  const errors = validateProductSelection(product, extras, breadId);
+  if (errors.length) throw new Error(errors.join(" "));
+  const bread = availableBreadOptions(product).find((option) => option.id === breadId);
+  const available = (product.adicionais ?? []).filter(isAdditionalAvailable);
+  const selected = Object.entries(extras).filter(([, qty]) => qty !== 0).map(([id, qty]) => {
+    const option = available.find((entry) => (entry.adicional_id || entry.id) === id);
+    if (!option || !Number.isInteger(qty) || qty < 1 || qty > Math.min(20, option.max_quantidade_por_item ?? 20)) throw new Error("Revise os adicionais selecionados.");
+    return { option, id, qty };
+  });
+  if (selected.length > 30 || notes.trim().length > 300) throw new Error("Limite de adicionais ou observações excedido.");
+  return {
+    produto_id: product.id, tipo_pao_id: bread?.id ?? null, quantidade: quantity,
+    adicionais: selected.map(({ id, qty }) => ({ adicional_id: id, quantidade: qty })),
+    observacoes: notes.trim() || null,
+    name: product.nome,
+    description: [bread?.nome, ...selected.map(({ option, qty }) => `${qty}× ${option.nome}`)].filter(Boolean).join(" · "),
+    unitCents: moneyToCents(product.preco_base) + moneyToCents(bread?.acrescimo) + selected.reduce((sum, { option, qty }) => sum + moneyToCents(option.preco) * qty, 0),
+  };
+}
+
+export function orderItems(drafts: ConsumptionDraft[]): OrderItemInput[] {
+  return drafts.map(({ produto_id, tipo_pao_id, quantidade, adicionais, observacoes }) => ({ produto_id, tipo_pao_id, quantidade, adicionais, observacoes }));
+}
