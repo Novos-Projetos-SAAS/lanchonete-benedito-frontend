@@ -31,6 +31,7 @@ function itemKey(item: Omit<CartItem, "key" | "quantidade">) {
 
 interface CartState {
   items: CartItem[];
+  revision?: string;
   hydrated: boolean;
   addItem: (item: Omit<CartItem, "key">) => void;
   updateQuantity: (key: string, quantity: number) => void;
@@ -49,20 +50,21 @@ export const useCartStore = create<CartState>()(
           const key = itemKey(item);
           const existing = state.items.find((entry) => entry.key === key);
           if (existing) {
-            return { items: state.items.map((entry) => entry.key === key ? { ...entry, quantidade: Math.min(50, entry.quantidade + item.quantidade) } : entry) };
+            return { revision: crypto.randomUUID(), items: state.items.map((entry) => entry.key === key ? { ...entry, quantidade: Math.min(50, entry.quantidade + item.quantidade) } : entry) };
           }
-          return { items: [...state.items, { ...item, key }] };
+          return { revision: crypto.randomUUID(), items: [...state.items, { ...item, key }] };
         }),
       updateQuantity: (key, quantity) => set((state) => ({
+        revision: crypto.randomUUID(),
         items: quantity <= 0 ? state.items.filter((item) => item.key !== key) : state.items.map((item) => item.key === key ? { ...item, quantidade: Math.min(50, quantity) } : item),
       })),
-      removeItem: (key) => set((state) => ({ items: state.items.filter((item) => item.key !== key) })),
-      clear: () => set({ items: [] }),
+      removeItem: (key) => set((state) => ({ revision: crypto.randomUUID(), items: state.items.filter((item) => item.key !== key) })),
+      clear: () => set({ items: [], revision: undefined }),
       setHydrated: (hydrated) => set({ hydrated }),
     }),
     {
       name: "lanchonete-benedito.cart.v1",
-      partialize: (state) => ({ items: state.items }),
+      partialize: (state) => ({ items: state.items, revision: state.revision }),
       onRehydrateStorage: () => (state) => state?.setHydrated(true),
     },
   ),

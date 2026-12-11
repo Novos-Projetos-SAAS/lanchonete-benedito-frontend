@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminShell } from "./admin-shell";
 
-const authState = vi.hoisted(() => ({ permissions: [] as string[] }));
+const authState = vi.hoisted(() => ({ permissions: [] as string[], unavailable: false, refetch: vi.fn() }));
 const routerState = vi.hoisted(() => ({ pathname: "/admin", replace: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
@@ -13,14 +13,25 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/features/auth/auth-provider", () => ({
   useAuth: () => ({
-    user: { id: "1", nome: "Castro Pires", nivel: "admin", permissoes: authState.permissions },
+    user: authState.unavailable ? null : { id: "1", nome: "Castro Pires", nivel: "admin", permissoes: authState.permissions },
+    unavailable: authState.unavailable,
+    refetch: authState.refetch,
     loading: false,
     hasPermission: (permission: string) => authState.permissions.includes("*") || authState.permissions.includes(permission),
   }),
 }));
 
 describe("AdminShell mobile", () => {
-  beforeEach(() => { routerState.pathname = "/admin"; routerState.replace.mockReset(); });
+  beforeEach(() => { routerState.pathname = "/admin"; routerState.replace.mockReset(); authState.unavailable = false; });
+
+  it("mantém o painel protegido e permite tentar novamente quando a API está indisponível", async () => {
+    authState.unavailable = true;
+    render(<AdminShell><p>Conteúdo protegido</p></AdminShell>);
+    expect(screen.queryByText("Conteúdo protegido")).not.toBeInTheDocument();
+    expect(routerState.replace).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    expect(authState.refetch).toHaveBeenCalledTimes(1);
+  });
 
   it.each([
     ["administrador", ["*"], ["Produtos", "Equipe", "Meu perfil"]],

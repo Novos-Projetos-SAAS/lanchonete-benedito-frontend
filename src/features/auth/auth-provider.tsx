@@ -3,13 +3,14 @@
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import { apiRequest, clearCsrfToken, SESSION_EXPIRED_EVENT } from "@/lib/api-client";
+import { ApiError, apiRequest, clearCsrfToken, SESSION_EXPIRED_EVENT } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
 import type { SessionUser } from "@/types/domain";
 
 interface AuthContextValue {
   user: SessionUser | null;
   loading: boolean;
+  unavailable: boolean;
   refetch: () => Promise<unknown>;
   login: (email: string, senha: string) => Promise<SessionUser>;
   logout: (all?: boolean) => Promise<void>;
@@ -51,6 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthContextValue = {
     user: session.data || null,
     loading: session.isLoading,
+    unavailable: !session.data && (session.isPaused || (session.isError &&
+      !(session.error instanceof ApiError && session.error.status === 401))),
     refetch: session.refetch,
     login: async (email, senha) => {
       const result = await apiRequest<{ usuario: SessionUser }>("/auth/login", {

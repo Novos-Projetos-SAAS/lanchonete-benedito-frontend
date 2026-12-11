@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Clock3, RefreshCw } from "lucide-react";
 import { Button, Card, ErrorState, PageHeader, Skeleton, StatusBadge } from "@/components/ui";
 import { formatDateTime } from "@/lib/date";
+import { ApiError } from "@/lib/api-client";
 import { checkoutUrl, paymentFeedback, paymentReturn } from "@/lib/infinitepay";
 import { publicService } from "@/services/public-service";
 import type { PaymentReturn } from "@/types/domain";
@@ -18,6 +19,7 @@ export function TrackingPage() {
   const valid = /^[a-f0-9]{32}$/.test(code);
   const queryClient = useQueryClient();
   const submittedReturn = useRef<string | null>(null);
+  const retrying = useRef(false);
   const order = useQuery({
     queryKey: ["tracking", code], queryFn: () => publicService.track(code), enabled: valid,
     refetchInterval: (query) => {
@@ -27,8 +29,12 @@ export function TrackingPage() {
     },
   });
   const confirmation = useMutation({
+    retry: false,
     mutationFn: ({ code, signal }: { code: string; signal: PaymentReturn }) => publicService.confirmPayment(code, signal),
-    onSettled: (_data, _error, variables) => queryClient.invalidateQueries({ queryKey: ["tracking", variables.code] }),
+    onSettled: async (_data, _error, variables) => {
+      await queryClient.invalidateQueries({ queryKey: ["tracking", variables.code] });
+      retrying.current = false;
+    },
   });
   const { mutate } = confirmation;
   useEffect(() => {
@@ -40,21 +46,39 @@ export function TrackingPage() {
     // Identificadores do retorno só solicitam consulta oficial; não confirmam pagamento.
     mutate({ code, signal });
   }, [code, valid, mutate]);
+  const returned = confirmation.variables?.code === code;
+  const payment = order.data?.pagamento;
+  const awaiting = !order.data || (payment?.fluxo === "INFINITEPAY" && !payment.liberado_operacionalmente
+    && order.data.status !== "CANCELADO" && payment.estado !== "PAGO_EM_REVISAO" && payment.estado !== "PAGO_VERIFICADO");
+  const failed = returned && awaiting && confirmation.isError;
+  const error = confirmation.error;
+  const retryable = failed && (!(error instanceof ApiError) || [0, 408, 429].includes(error.status) || error.status >= 500);
+  const retryReturn = useCallback(() => {
+    if (!retryable || !confirmation.variables || retrying.current) return;
+    retrying.current = true;
+    mutate(confirmation.variables);
+  }, [retryable, confirmation.variables, mutate]);
+  useEffect(() => {
+    if (!retryable) return;
+    window.addEventListener("online", retryReturn);
+    return () => window.removeEventListener("online", retryReturn);
+  }, [retryable, retryReturn]);
+  const retryAction = retryable && <Button variant="secondary" onClick={retryReturn}><RefreshCw aria-hidden /> Verificar pagamento novamente</Button>;
   if (!valid) return <main className="container centered-page" id="conteudo-principal"><ErrorState title="Código inválido" description="Confira o código de 32 caracteres recebido na confirmação." action={<Button asChild><Link href="/acompanhar"><ArrowLeft aria-hidden /> Tentar outro código</Link></Button>} /></main>;
   if (order.isLoading) return <main className="container section" id="conteudo-principal"><Skeleton className="skeleton--title" /><Skeleton className="skeleton--hero" /></main>;
-  if (order.isError || !order.data) return <main className="container centered-page" id="conteudo-principal"><ErrorState title="Pedido não encontrado" description="O código pode estar incorreto ou o servidor está temporariamente indisponível." action={<div className="cluster"><Button onClick={() => void order.refetch()}><RefreshCw aria-hidden /> Tentar novamente</Button><Button asChild variant="ghost"><Link href="/acompanhar">Outro código</Link></Button></div>} /></main>;
-  const payment = order.data.pagamento;
+  if (!order.data) return <main className="container centered-page" id="conteudo-principal"><ErrorState title="Acompanhamento indisponível" description={returned ? "A confirmação está pendente. Verifique a conexão e não pague novamente." : "Confira o código e sua conexão ou tente mais tarde."} action={<div className="cluster">{retryAction}<Button onClick={() => void order.refetch()}><RefreshCw aria-hidden /> Tentar novamente</Button><Button asChild variant="ghost"><Link href="/acompanhar">Outro código</Link></Button></div>} /></main>;
   const online = payment?.fluxo === "INFINITEPAY";
   const released = !online || payment.liberado_operacionalmente;
   const feedback = online ? paymentFeedback(payment, order.data.status) : null;
-  const checkout = online && payment.estado === "AGUARDANDO_PAGAMENTO" && !released && order.data.status !== "CANCELADO" ? checkoutUrl(payment.checkout_url) : null;
+  const checkout = online && !payment.verificacao_pendente && !returned && !order.isError && payment.estado === "AGUARDANDO_PAGAMENTO" && !released && order.data.status !== "CANCELADO" ? checkoutUrl(payment.checkout_url) : null;
   return (
     <main className="container section tracking-page" id="conteudo-principal">
       <PageHeader eyebrow="Acompanhamento" title={feedback?.title ?? "Seu pedido está andando"} description={online ? "Consulte o pagamento e acompanhe a liberação do pedido." : "A tela atualiza automaticamente enquanto estiver aberta."} actions={<Button variant="ghost" onClick={() => void order.refetch()} loading={order.isFetching}><RefreshCw aria-hidden /> Atualizar</Button>} />
       {online && <Card className="tracking-card">
         <h2>Pagamento online pela InfinitePay</h2>
-        <p role="status">{confirmation.isPending ? "Conferindo pagamento com a loja…" : feedback?.description}</p>
-        {confirmation.isError && <p role="alert">Não foi possível verificar esse retorno. Atualize o status ou fale com a loja. O pedido continua salvo; não pague novamente.</p>}
+        <p role="status">{returned && awaiting ? "Aguardando confirmação oficial da InfinitePay. Não pague novamente." : feedback?.description}</p>
+        {failed && <p role="alert">Não foi possível verificar esse retorno. O pedido continua salvo. {retryable ? "Verifique sua conexão e tente novamente." : "Fale com a loja para conferir o pagamento."}</p>}
+        {retryAction}
         {checkout && <Button asChild><a href={checkout} rel="noreferrer">Abrir checkout seguro</a></Button>}
       </Card>}
       <Card className="tracking-card">

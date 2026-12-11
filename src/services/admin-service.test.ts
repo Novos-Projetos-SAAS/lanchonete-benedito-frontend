@@ -6,6 +6,23 @@ vi.mock("@/lib/api-client", () => ({ apiRequest: vi.fn() }));
 
 const request = vi.mocked(apiRequest);
 
+describe("reimpressão manual", () => {
+  it("mantém a chave até uma resposta, separando operador, pedido e nova emissão", async () => {
+    sessionStorage.clear();
+    request.mockReset().mockRejectedValueOnce(new Error("Conexão interrompida")).mockResolvedValue({ id: "9" });
+    await expect(adminService.requestPrint("11", "4")).rejects.toThrow("Conexão interrompida");
+    await adminService.requestPrint("12", "4");
+    await adminService.requestPrint("11", "5");
+    await adminService.requestPrint("11", "4");
+    await adminService.requestPrint("11", "4");
+    const keys = request.mock.calls.map(([, options]) => new Headers(options?.headers).get("Idempotency-Key"));
+    expect(keys[0]).toBeTruthy();
+    expect(keys[0]).toEqual(keys[3]);
+    expect(new Set(keys).size).toBe(4);
+    expect(sessionStorage.length).toBe(0);
+  });
+});
+
 describe("adminService listagens", () => {
   beforeEach(() => request.mockReset());
 

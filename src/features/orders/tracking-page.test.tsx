@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OrderPayment, OrderSummary } from "@/types/domain";
+import { ApiError } from "@/lib/api-client";
 import { TrackingPage } from "./tracking-page";
 import { ConfirmationPage } from "./confirmation-page";
 
@@ -34,6 +35,13 @@ describe("acompanhamento InfinitePay", () => {
     fireEvent.click(screen.getByRole("button", { name: "Atualizar" }));
     await waitFor(() => expect(mocks.track.mock.calls.length).toBeGreaterThan(1));
     expect(mocks.confirm).not.toHaveBeenCalled();
+  });
+
+  it("oculta o link enquanto o servidor confere um aviso pendente mesmo sem retorno na URL", async () => {
+    mocks.track.mockResolvedValue(order({ ...pending, verificacao_pendente: true }));
+    mount();
+    expect(await screen.findByRole("heading", { name: "Verificando pagamento" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Abrir checkout seguro" })).not.toBeInTheDocument();
   });
 
   it("ignora paid=true e parâmetros sem identidade completa", async () => {
@@ -74,6 +82,58 @@ describe("acompanhamento InfinitePay", () => {
     mount();
     expect(await screen.findByRole("alert")).toHaveTextContent("O pedido continua salvo");
     expect(screen.queryByText("Na chapa")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Abrir checkout seguro" })).not.toBeInTheDocument();
+  });
+
+  it("reenvia o retorno ao reconectar, uma vez, sem reabrir checkout após aceite pendente", async () => {
+    window.history.replaceState(null, "", "?order_nsu=o&transaction_nsu=t&slug=s");
+    mocks.confirm.mockRejectedValueOnce(new ApiError("offline", 0, "NETWORK_ERROR"));
+    mount();
+    await screen.findByRole("alert");
+    fireEvent(window, new Event("online"));
+    fireEvent(window, new Event("online"));
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(2));
+    expect(mocks.confirm).toHaveBeenLastCalledWith(code, { order_nsu: "o", transaction_nsu: "t", slug: "s" });
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    expect(screen.queryByRole("link", { name: "Abrir checkout seguro" })).not.toBeInTheDocument();
+    fireEvent(window, new Event("online"));
+    expect(mocks.confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it("permite reenviar manualmente o sinal após timeout", async () => {
+    window.history.replaceState(null, "", "?order_nsu=o&transaction_nsu=t&slug=s");
+    mocks.confirm.mockRejectedValueOnce(new ApiError("timeout", 408, "REQUEST_TIMEOUT"));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Verificar pagamento novamente" }));
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(2));
+    expect(mocks.confirm).toHaveBeenLastCalledWith(code, { order_nsu: "o", transaction_nsu: "t", slug: "s" });
+  });
+
+  it("recupera o sinal da URL após recarregar a página sem conexão anterior", async () => {
+    window.history.replaceState(null, "", `/acompanhar/${code}?order_nsu=o&transaction_nsu=t&slug=s`);
+    const offline = new ApiError("offline", 0, "NETWORK_ERROR");
+    mocks.track.mockRejectedValue(offline);
+    mocks.confirm.mockRejectedValueOnce(offline);
+    const first = mount();
+    await screen.findByRole("button", { name: "Verificar pagamento novamente" });
+    first.unmount();
+    mocks.track.mockResolvedValue(order(pending));
+    mount();
+    await screen.findByText("Pagamento online pela InfinitePay");
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(2));
+    expect(mocks.confirm).toHaveBeenLastCalledWith(code, { order_nsu: "o", transaction_nsu: "t", slug: "s" });
+    expect(screen.queryByRole("link", { name: "Abrir checkout seguro" })).not.toBeInTheDocument();
+  });
+
+  it("não reenvia retorno rejeitado por identidade, nem oferece outra cobrança", async () => {
+    window.history.replaceState(null, "", "?order_nsu=o&transaction_nsu=t&slug=s");
+    mocks.confirm.mockRejectedValueOnce(new ApiError("inválido", 404, "INFINITEPAY_ATTEMPT_NOT_FOUND"));
+    mount();
+    await screen.findByRole("alert");
+    fireEvent(window, new Event("online"));
+    expect(mocks.confirm).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Verificar pagamento novamente" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Abrir checkout seguro" })).not.toBeInTheDocument();
   });
 
   it("mantém acompanhamento tradicional", async () => {

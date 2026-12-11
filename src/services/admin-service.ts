@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api-client";
+import { createIdempotencyKey } from "@/lib/idempotency";
 import type { PaginatedData } from "@/types/api";
 import type { AndroidPrintStatus, CreateOrderInput, Invitation, InvitationSecretResponse, OrderSummary, PrintPairing, ReportMetadata, ReportPreview, StoreOperationMode } from "@/types/domain";
 
@@ -82,7 +83,7 @@ export const adminService = {
     dashboard: (start: string, end: string) => apiRequest<AdminRecord>(`/admin/dashboard${search({ data_inicio: start, data_fim: end })}`),
     orders: (params: Record<string, string | number | boolean | undefined>) => apiRequest<PaginatedData<OrderSummary>>(`/admin/pedidos${search({ page: 1, limit: 10, ...params })}`),
     order: (id: string) => apiRequest<OrderSummary>(`/admin/pedidos/${id}`),
-    createOrder: (body: CreateOrderInput) => apiRequest<OrderSummary>("/admin/pedidos", { method: "POST", body, csrf: true }),
+    createOrder: (body: CreateOrderInput, key: string) => apiRequest<OrderSummary>("/admin/pedidos", { method: "POST", body, csrf: true, headers: { "Idempotency-Key": key } }),
     updateOrderStatus: (id: string, body: { status: string; motivo?: string | null; versao: number }) => apiRequest<OrderSummary>(`/admin/pedidos/${id}/status`, { method: "PATCH", body, csrf: true }),
     updatePayment: (id: string, body: { status_pagamento: string; motivo?: string | null; versao: number }) => apiRequest<OrderSummary>(`/admin/pedidos/${id}/pagamento`, { method: "PATCH", body, csrf: true }),
     cancelOrder: (id: string, body: { motivo: string; versao: number }) => apiRequest<OrderSummary>(`/admin/pedidos/${id}/cancelar`, { method: "POST", body, csrf: true }),
@@ -122,7 +123,16 @@ export const adminService = {
     subscribePush: (body: PushSubscriptionJSON & { dispositivo_nome?: string }) => apiRequest("/admin/push/inscricoes", { method: "POST", body, csrf: true }),
     unsubscribePush: (endpoint: string) => apiRequest("/admin/push/inscricoes", { method: "DELETE", body: { endpoint }, csrf: true }),
     printJobs: (status = "", page = 1) => apiRequest<PaginatedData<AdminRecord>>(`/admin/impressoes${search({ page, limit: 10, status })}`),
-    requestPrint: (id: string) => apiRequest(`/admin/pedidos/${id}/impressoes`, { method: "POST", csrf: true }),
+    requestPrint: async (id: string, userId: string) => {
+        const storageKey = `lanchonete-benedito.reimpressao.${userId}.${id}`;
+        const key = sessionStorage.getItem(storageKey) ?? createIdempotencyKey();
+        sessionStorage.setItem(storageKey, key);
+        const job = await apiRequest<{ id: string; status: string; idempotent_replay?: boolean }>(`/admin/pedidos/${id}/impressoes`, {
+            method: "POST", csrf: true, headers: { "Idempotency-Key": key },
+        });
+        if (sessionStorage.getItem(storageKey) === key) sessionStorage.removeItem(storageKey);
+        return job;
+    },
     androidPrintStatus: () => apiRequest<AndroidPrintStatus>("/admin/impressoes/android/status"),
     createPrintPairing: (api_url: string) => apiRequest<PrintPairing>("/admin/impressoes/android/pareamentos", { method: "POST", body: { api_url }, csrf: true }),
     revokePrintDevice: (id: string) => apiRequest(`/admin/impressoes/android/dispositivos/${id}/revogar`, { method: "POST", csrf: true }),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Minus, Plus, Save, ShoppingBasket, Trash2 } from "lucide-react";
@@ -10,7 +10,9 @@ import { availableBreadOptions } from "@/lib/order-rules";
 import { queryKeys } from "@/lib/query-keys";
 import { adminService } from "@/services/admin-service";
 import { publicService } from "@/services/public-service";
-import type { CreateOrderInput, OrderItemInput, Product } from "@/types/domain";
+import type { CreateOrderInput, OrderItemInput, OrderSummary, Product } from "@/types/domain";
+import { useAuth } from "@/features/auth/auth-provider";
+import { useOrderAttempt } from "@/features/checkout/use-order-attempt";
 import {
   Button,
   Card,
@@ -76,6 +78,14 @@ export function ManualOrderPage() {
   const [paymentId, setPaymentId] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const { user } = useAuth();
+  const confirmOrder = useCallback((result: OrderSummary) => {
+    setCheckoutOpen(false);
+    setItems([]);
+    toast({ tone: "success", title: "Pedido manual confirmado" });
+    router.replace(`/admin/pedidos/${result.pedido_id}`);
+  }, [router, toast]);
+  const attempt = useOrderAttempt(user ? `admin-${user.id}` : null, confirmOrder);
   const [error, setError] = useState<FormErrorFeedback | null>(null);
 
   const visibleProducts = categoryId
@@ -225,9 +235,7 @@ export function ManualOrderPage() {
 
     setSaving(true);
     try {
-      const result = await adminService.createOrder(body);
-      toast({ tone: "success", title: "Pedido manual criado" });
-      router.push(`/admin/pedidos/${result.pedido_id}`);
+      await attempt.send((key) => adminService.createOrder(body, key));
     } catch (cause) {
       setError(toFormError(cause, {
         fallback: "Não foi possível criar o pedido.",
@@ -308,8 +316,10 @@ export function ManualOrderPage() {
     </>
   );
 
+  if (attempt.blocked) return <div className="manual-order-workspace">{attempt.notice}</div>;
   return (
     <div className="manual-order-workspace">
+      {!checkoutOpen && attempt.notice}
       <form id="manual-order-form" className="manual-workspace" onSubmit={submit} noValidate>
         <AdminCategoryRail
           categories={menu.data || []}
@@ -460,6 +470,7 @@ export function ManualOrderPage() {
         }
       >
         <div className="manual-order-checkout stack">
+          {attempt.notice}
           <FormErrorSummary error={error} fieldIds={fieldIds} />
           <section className="manual-order-checkout__section">
             <h3>Cliente e recebimento</h3>

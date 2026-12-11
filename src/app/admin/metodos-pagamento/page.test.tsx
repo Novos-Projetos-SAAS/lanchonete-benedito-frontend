@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api-client";
 import Page from "./page";
 
-const mocks = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn(), toast: vi.fn(), permissions: new Set<string>() }));
-vi.mock("@/services/admin-service", () => ({ adminService: { infinitepayConfiguration: mocks.read, updateInfinitepayConfiguration: mocks.save } }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), read: vi.fn(), save: vi.fn(), toast: vi.fn(), permissions: new Set<string>() }));
+vi.mock("@/services/admin-service", () => ({ adminService: { listResource: mocks.list, infinitepayConfiguration: mocks.read, updateInfinitepayConfiguration: mocks.save } }));
 vi.mock("@/features/admin/resource-page", () => ({ ResourcePage: () => <div>Cadastro tradicional</div>, resourceConfigs: { "metodos-pagamento": {} } }));
 vi.mock("@/features/auth/auth-provider", () => ({ useAuth: () => ({ hasPermission: (permission: string) => mocks.permissions.has(permission) }) }));
 vi.mock("@/components/ui/toast", () => ({ useToast: () => ({ toast: mocks.toast }) }));
@@ -29,11 +29,32 @@ describe("configuração administrativa InfinitePay", () => {
 
   it("carrega configuração sem mostrar a chave salva e preserva o cadastro tradicional", async () => {
     mount(); await ready();
+    expect(mocks.list).not.toHaveBeenCalled();
     expect(screen.getByText("Cadastro tradicional")).toBeVisible();
     expect(screen.getByLabelText("API Key")).toHaveValue("");
     expect(screen.getByLabelText("API Key")).toHaveAttribute("type", "password");
     expect(screen.getByText("API Key cadastrada no backend.")).toBeVisible();
     expect(screen.getByLabelText("Ativar InfinitePay")).not.toBeChecked();
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
+  it("exibe exceções financeiras mesmo em pedido liberado, sem exigir acesso à configuração", async () => {
+    mocks.permissions = new Set(["pagamentos.listar"]);
+    const base = { valor_centavos: "1500", criado_em: "2026-11-17T12:00:00Z", sinais: [], transacoes: [] };
+    mocks.list.mockResolvedValue({ items: [
+      { ...base, id: "a", pedido_id: "123", estado: "CRIACAO_INCERTA" },
+      { ...base, id: "b", pedido_id: "124", estado: "PAGO_VERIFICADO", transacoes: [{ classificacao: "DUPLICADO" }] },
+      { ...base, id: "c", pedido_id: "125", estado: "PAGO_EM_REVISAO", transacoes: [{ classificacao: "DIVERGENTE" }] },
+      { ...base, id: "d", pedido_id: "126", estado: "AGUARDANDO_PAGAMENTO", sinais: [{ estado: "FALHOU", ultimo_erro: "RETRY_EXHAUSTED" }] },
+    ], pagination: { page: 1, limit: 10, total: 4, total_pages: 1 } });
+    mount();
+    expect(await screen.findByText("Criação do checkout incerta")).toBeVisible();
+    expect(screen.getByText("Pagamento duplicado")).toBeVisible();
+    expect(screen.getByText("Pagamento divergente")).toBeVisible();
+    expect(screen.getByText("Verificação automática esgotada")).toBeVisible();
+    expect(screen.queryByText("Cadastro tradicional")).not.toBeInTheDocument();
+    expect(mocks.list).toHaveBeenCalledWith("pagamentos", { page: 1, limit: 10 });
+    expect(mocks.read).not.toHaveBeenCalled();
     expect(mocks.save).not.toHaveBeenCalled();
   });
 

@@ -16,6 +16,7 @@ import type { OrderStatus, PaymentStatus } from "@/types/domain";
 import { Button, Card, ConfirmDialog, CurrencyText, Dialog, EmptyState, ErrorState, Field, Input, PageHeader, Select, Skeleton, StatusBadge } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { PermissionGate } from "@/components/shared/permission-gate";
+import { useReprint } from "@/features/printing/use-reprint";
 
 const statusName: Record<OrderStatus, string> = {
   PENDENTE: "Pendente", EM_PREPARO: "Em preparo", PRONTO_PARA_RETIRADA: "Pronto para retirada",
@@ -23,6 +24,7 @@ const statusName: Record<OrderStatus, string> = {
 };
 
 export function OrderDetailPage() {
+  const reprint = useReprint();
   const params = useParams<{ id: string }>();
   const client = useQueryClient();
   const { toast } = useToast();
@@ -41,13 +43,13 @@ export function OrderDetailPage() {
   const order = useQuery({ queryKey: queryKeys.order(params.id), queryFn: () => adminService.order(params.id) });
   const refresh = async () => { await order.refetch(); await client.invalidateQueries({ queryKey: ["admin-orders"] }); };
   const mutation = useMutation({
-    mutationFn: async (kind: "status" | "payment" | "cancel" | "print") => {
+    mutationFn: async (kind: "status" | "payment" | "cancel") => {
       const current = order.data;
       if (!current?.versao) throw new Error("Versão do pedido indisponível.");
       if (kind === "status" && nextStatus) return adminService.updateOrderStatus(params.id, { status: nextStatus, versao: current.versao });
       if (kind === "payment" && payment) return adminService.updatePayment(params.id, { status_pagamento: payment, ...(payment === "ESTORNADO" ? { motivo: paymentReason } : {}), versao: current.versao });
       if (kind === "cancel") return adminService.cancelOrder(params.id, { motivo: reason, versao: current.versao });
-      return adminService.requestPrint(params.id);
+      throw new Error("Selecione uma opção antes de atualizar o pedido.");
     },
     onSuccess: async () => {
       toast({ tone: "success", title: "Pedido atualizado" });
@@ -76,7 +78,7 @@ export function OrderDetailPage() {
 
   return <div>
     <Link className="back-link" href="/admin/pedidos"><ArrowLeft aria-hidden /> Voltar à fila</Link>
-    <PageHeader eyebrow={`Pedido #${data.id}`} title={data.cliente_nome || "Cliente"} description={`${data.tipo_entrega === "ENTREGA" ? "Entrega" : "Retirada"} · criado em ${formatDateTime(data.criado_em)}`} actions={<><Button variant="ghost" onClick={() => void refresh()}><RefreshCw aria-hidden /> Atualizar</Button><PermissionGate permission="impressoes.listar"><Button variant="ghost" onClick={() => setPreview(true)}><Eye aria-hidden /> Visualizar comanda</Button></PermissionGate><PermissionGate permission="impressoes.solicitar"><Button variant="secondary" loading={mutation.isPending} onClick={() => mutation.mutate("print")}><Printer aria-hidden /> Solicitar comanda</Button></PermissionGate></>} />
+    <PageHeader eyebrow={`Pedido #${data.id}`} title={data.cliente_nome || "Cliente"} description={`${data.tipo_entrega === "ENTREGA" ? "Entrega" : "Retirada"} · criado em ${formatDateTime(data.criado_em)}`} actions={<><Button variant="ghost" onClick={() => void refresh()}><RefreshCw aria-hidden /> Atualizar</Button><PermissionGate permission="impressoes.listar"><Button variant="ghost" onClick={() => setPreview(true)}><Eye aria-hidden /> Visualizar comanda</Button></PermissionGate><PermissionGate permission="impressoes.solicitar"><Button variant="secondary" loading={reprint.isPending} disabled={mutation.isPending} onClick={() => reprint.mutate(params.id)}><Printer aria-hidden /> Solicitar comanda</Button></PermissionGate></>} />
     <Dialog open={preview} onOpenChange={setPreview} title="Visualizar comanda" description="Prévia para conferência. Nenhuma impressão será solicitada." footer={<Button variant="secondary" onClick={() => setPreview(false)}>Fechar</Button>}>
       {receipt.isFetching ? <Skeleton className="skeleton--card" /> : receipt.isError ? <ErrorState compact title="Comanda indisponível" description="Não foi possível carregar a prévia." action={<Button onClick={() => void receipt.refetch()}>Tentar novamente</Button>} /> : <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: "60vh", overflowY: "auto", fontFamily: "monospace" }}>{receipt.data}</pre>}
     </Dialog>

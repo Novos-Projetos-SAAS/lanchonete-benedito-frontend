@@ -35,6 +35,7 @@ export interface AndroidPrintStatus {
     configuracao: { metodo_impressao: "DESABILITADA" | "ANDROID_BLUETOOTH" | "AGENTE_LEGADO"; imprimir_automaticamente: boolean; imprimir_pedidos_painel: boolean };
     dispositivos: PrintDevice[];
     fila: Partial<Record<PrintJobStatus, number>>;
+    atrasos?: { pendentes: number; processamento_vencido: number };
 }
 
 export interface PrintPairing {
@@ -161,6 +162,7 @@ export interface OrderPayment {
     fluxo: "TRADICIONAL" | "INFINITEPAY";
     estado?: "AGUARDANDO_CRIACAO" | "CRIANDO" | "CRIACAO_INCERTA" | "AGUARDANDO_PAGAMENTO" | "PAGO_VERIFICADO" | "PAGO_EM_REVISAO" | "EXPIRADO";
     checkout_url?: string | null;
+    verificacao_pendente?: boolean;
     valid_until?: string;
     liberado_operacionalmente: boolean;
     comprovante?: {

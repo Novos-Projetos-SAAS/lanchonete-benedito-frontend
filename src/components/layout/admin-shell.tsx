@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { BrandMark } from "@/components/shared/brand-mark";
 import { useAuth } from "@/features/auth/auth-provider";
-import { Drawer, Skeleton } from "@/components/ui";
+import { Button, Drawer, Skeleton } from "@/components/ui";
 import "./admin-sidebar.css";
 
 const nav = [
@@ -77,17 +77,26 @@ export function isAdminNavActive(
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, loading, hasPermission } = useAuth();
+  const { user, loading, unavailable, refetch, hasPermission } = useAuth();
 
   // Recolhida por padrão. O mesmo botão alterna entre os dois estados.
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
-    if (!loading && !user) {
+    if (!loading && !user && !unavailable) {
       router.replace(`/admin/login?retorno=${encodeURIComponent(pathname)}`);
     }
-  }, [loading, pathname, router, user]);
+  }, [loading, pathname, router, unavailable, user]);
+
+  if (unavailable) {
+    return (
+      <main className="container route-loading">
+        <p role="alert">Não foi possível verificar sua sessão. Confira a conexão e tente novamente.</p>
+        <Button onClick={() => void refetch()}>Tentar novamente</Button>
+      </main>
+    );
+  }
 
   if (loading || !user) {
     return (
@@ -98,7 +107,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const visible = nav.filter((item) => !item.permission || hasPermission(item.permission));
+  const visible = nav.filter((item) => !item.permission || hasPermission(item.permission)
+    || (item.href === "/admin/metodos-pagamento" && hasPermission("pagamentos.listar")));
   const sidebarItems = visible.filter((item) => item.href !== "/admin/perfil");
   const current = [...nav].reverse().find((item) => isAdminNavActive(pathname, item));
   const primaryHrefs = new Set(bottomPrimary.map((item) => item.href));

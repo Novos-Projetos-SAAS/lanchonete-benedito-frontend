@@ -31,6 +31,7 @@ export function trackingUrl(code: string, search = ""): string | null {
 export function paymentFeedback(payment: OrderPayment, status: OrderStatus) {
   if (status === "CANCELADO") return { title: "Pedido cancelado", description: "Este pedido não será preparado. Se houve pagamento, entre em contato com a loja para conferência." };
   if (payment.estado === "PAGO_VERIFICADO" && payment.liberado_operacionalmente) return { title: "Pagamento confirmado", description: "Pagamento verificado pela loja com a InfinitePay. Pedido liberado para atendimento." };
+  if (payment.verificacao_pendente) return { title: "Verificando pagamento", description: "A loja recebeu o aviso e aguarda confirmação da InfinitePay. Não pague novamente." };
   if (payment.estado === "PAGO_EM_REVISAO" || payment.estado === "PAGO_VERIFICADO") return { title: "Pagamento em análise", description: "A loja precisa conferir este pagamento antes de liberar o pedido. Não pague novamente." };
   if (payment.estado === "EXPIRADO") return { title: "Checkout expirado", description: "Se já pagou, consulte o status e fale com a loja. Para evitar duplicidade, não faça outro pedido." };
   if (payment.estado === "CRIACAO_INCERTA") return { title: "Checkout indisponível", description: "Não foi possível confirmar a criação do checkout. Consulte o status ou fale com a loja; não faça outro pedido." };

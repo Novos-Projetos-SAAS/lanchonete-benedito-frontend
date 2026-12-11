@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/api-client";
 import { clearFormFieldError, toFormError, type FormErrorFeedback } from "@/lib/api-errors";
 import { queryKeys } from "@/lib/query-keys";
 import { adminService, type InfinitepayConfiguration, type InfinitepayConfigurationPatch } from "@/services/admin-service";
+import { InfinitepayPayments } from "./infinitepay-payments";
 
 const configKey = ["admin-infinitepay-config"] as const;
 const fieldIds = { handle: "infinitepay-handle", api_key: "infinitepay-api-key", backend_public_url: "infinitepay-backend", redirect_url: "infinitepay-redirect", pix_habilitado: "infinitepay-pix", credito_habilitado: "infinitepay-credit" };
@@ -107,6 +108,10 @@ function InfinitepaySection() {
 }
 
 export default function Page() {
-  return <PermissionBoundary permission="metodos_pagamento.listar"><div className="stack-lg"><ResourcePage config={resourceConfigs["metodos-pagamento"]} /><InfinitepaySection /></div></PermissionBoundary>;
+  const { hasPermission } = useAuth();
+  if (!hasPermission("metodos_pagamento.listar")) {
+    return <PermissionBoundary permission="pagamentos.listar"><InfinitepayPayments /></PermissionBoundary>;
+  }
+  return <PermissionBoundary permission="metodos_pagamento.listar"><div className="stack-lg"><ResourcePage config={resourceConfigs["metodos-pagamento"]} /><InfinitepayPayments /><InfinitepaySection /></div></PermissionBoundary>;
 }
 

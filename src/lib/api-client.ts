@@ -9,6 +9,26 @@ export const SESSION_EXPIRED_EVENT = "lanchonete-benedito:session-expired";
 let csrfToken: string | null = null;
 let csrfPromise: Promise<string> | null = null;
 let refreshPromise: Promise<boolean> | null = null;
+const REFRESH_PENDING = "castro-pires:refresh-pending";
+let pendingInMemory = false;
+
+function setRefreshPending(pending: boolean) {
+  try {
+    if (pending) window.localStorage.setItem(REFRESH_PENDING, "1");
+    else window.localStorage.removeItem(REFRESH_PENDING);
+    pendingInMemory = false;
+  } catch {
+    pendingInMemory = pending;
+  }
+}
+
+function isRefreshPending() {
+  try {
+    return pendingInMemory || window.localStorage.getItem(REFRESH_PENDING) === "1";
+  } catch {
+    return pendingInMemory;
+  }
+}
 
 export class ApiError extends Error {
   constructor(
@@ -70,7 +90,10 @@ async function fetchWithTimeout(path: string, options: ApiRequestOptions = {}) {
   const body = options.body == null ? undefined : isBodyInit(options.body) ? options.body : JSON.stringify(options.body);
   if (body && !(body instanceof FormData) && !headers.has("content-type")) headers.set("content-type", "application/json");
   try {
-    return await fetch(`${API_REQUEST_BASE}${path}`, {
+    const rotating = path === "/auth/refresh" && options.method === "POST";
+    // Persistir antes do envio também cobre abas encerradas antes de receber o cookie.
+    if (rotating) setRefreshPending(true);
+    const response = await fetch(`${API_REQUEST_BASE}${path}`, {
       ...options,
       body,
       headers,
@@ -78,6 +101,9 @@ async function fetchWithTimeout(path: string, options: ApiRequestOptions = {}) {
       signal: controller.signal,
       cache: "no-store",
     });
+    const confirmed = response.ok && (path === "/auth/me" || path === "/auth/login");
+    if (confirmed || (rotating && response.status < 500 && response.status !== 408)) setRefreshPending(false);
+    return response;
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
       throw new ApiError("O servidor demorou para responder. Tente novamente.", 408, "REQUEST_TIMEOUT");
@@ -90,7 +116,7 @@ async function fetchWithTimeout(path: string, options: ApiRequestOptions = {}) {
 
 export async function getCsrfToken(force = false): Promise<string> {
   if (csrfToken && !force) return csrfToken;
-  if (!csrfPromise || force) {
+  if (!csrfPromise) {
     csrfPromise = (async () => {
       const response = await fetchWithTimeout("/auth/csrf", { method: "GET", retryAuth: false });
       if (!response.ok) throw await parseError(response);
@@ -104,26 +130,54 @@ export async function getCsrfToken(force = false): Promise<string> {
   return csrfPromise;
 }
 
+async function sendRequest(path: string, options: ApiRequestOptions) {
+  const method = (options.method || "GET").toUpperCase();
+  if (!options.csrf || ["GET", "HEAD", "OPTIONS"].includes(method)) return fetchWithTimeout(path, options);
+  const headers = new Headers(options.headers);
+  headers.set("x-csrf-token", await getCsrfToken());
+  const response = await fetchWithTimeout(path, { ...options, headers });
+  // INVALID_CSRF é emitido antes de executar o controller da mutação.
+  if (response.status !== 403 || (await parseError(response.clone())).code !== "INVALID_CSRF") return response;
+  headers.set("x-csrf-token", await getCsrfToken(true));
+  return fetchWithTimeout(path, { ...options, headers });
+}
+
+async function hasActiveSession() {
+  const response = await fetchWithTimeout("/auth/me", { method: "GET", retryAuth: false });
+  if (response.status === 401) return false;
+  if (!response.ok) throw await parseError(response);
+  return true;
+}
+
+async function rotateSession() {
+  try {
+    const response = await sendRequest("/auth/refresh", { method: "POST", csrf: true, retryAuth: false });
+    if (response.status === 401) {
+      clearCsrfToken();
+      return false;
+    }
+    if (!response.ok) throw await parseError(response);
+    return true;
+  } catch (error) {
+    // O servidor pode já ter girado o cookie. Nunca reenviar o refresh às cegas.
+    if (error instanceof ApiError && [0, 408].includes(error.status) && isRefreshPending()) return hasActiveSession();
+    throw error;
+  }
+}
+
+async function refreshAcrossTabs(): Promise<boolean> {
+  if (!navigator.locks) return isRefreshPending() ? hasActiveSession() : rotateSession();
+  return await navigator.locks.request("castro-pires:session-refresh", async () => {
+    // Outra aba pode ter renovado a sessão enquanto aguardávamos o bloqueio.
+    if (await hasActiveSession()) return true;
+    if (isRefreshPending()) return false;
+    return rotateSession();
+  });
+}
+
 async function refreshSession() {
   if (!refreshPromise) {
-    refreshPromise = (async () => {
-      try {
-        const token = await getCsrfToken();
-        const response = await fetchWithTimeout("/auth/refresh", {
-          method: "POST",
-          headers: { "x-csrf-token": token },
-          retryAuth: false,
-        });
-        if (!response.ok) {
-          csrfToken = null;
-          return false;
-        }
-        return true;
-      } catch {
-        csrfToken = null;
-        return false;
-      }
-    })().finally(() => {
+    refreshPromise = refreshAcrossTabs().finally(() => {
       refreshPromise = null;
     });
   }
@@ -139,18 +193,11 @@ function canRefreshPath(path: string) {
 }
 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
-  const method = (options.method || "GET").toUpperCase();
-  const headers = new Headers(options.headers);
-  if (options.csrf && !["GET", "HEAD", "OPTIONS"].includes(method)) {
-    headers.set("x-csrf-token", await getCsrfToken());
-  }
-
-  let response = await fetchWithTimeout(path, { ...options, headers });
+  let response = await sendRequest(path, options);
   const canRefresh = options.retryAuth !== false && response.status === 401 && canRefreshPath(path);
   if (canRefresh) {
     if (await refreshSession()) {
-      if (options.csrf) headers.set("x-csrf-token", await getCsrfToken());
-      response = await fetchWithTimeout(path, { ...options, headers, retryAuth: false });
+      response = await sendRequest(path, { ...options, retryAuth: false });
       if (response.status === 401) notifySessionExpired();
     } else {
       notifySessionExpired();

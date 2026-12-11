@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,7 +11,8 @@ import { ArrowLeft, CheckCircle2, MapPin, RefreshCw, Store, Truck } from "lucide
 import { Button, Card, Checkbox, EmptyState, ErrorState, Field, FieldGroup, FormErrorSummary, Input, PageHeader, PriceBreakdown, Radio, Select, Textarea } from "@/components/ui";
 import { toFormError, type FormErrorFeedback } from "@/lib/api-errors";
 import { ApiError } from "@/lib/api-client";
-import { clearAttempt, getOrCreateAttempt } from "@/lib/idempotency";
+import type { CheckoutAttempt } from "@/lib/idempotency";
+import { useOrderAttempt } from "./use-order-attempt";
 import { checkoutUrl, trackingUrl } from "@/lib/infinitepay";
 import { centsToMoney } from "@/lib/money";
 import { isValidBrazilianMobile, maskBrazilianMobile } from "@/lib/phone-mask";
@@ -77,6 +78,13 @@ export function CheckoutPage() {
   const onlinePaymentMethod = payments.data?.find((method) => method.id === paymentMethodId && method.online_habilitado);
   const isOnlinePayment = Boolean(onlinePaymentMethod);
   const total = useMemo(() => cartTotalCents(items), [items]);
+  useEffect(() => {
+    const syncCart = (event: StorageEvent) => {
+      if (event.key === useCartStore.persist.getOptions().name) void useCartStore.persist.rehydrate();
+    };
+    window.addEventListener("storage", syncCart);
+    return () => window.removeEventListener("storage", syncCart);
+  }, []);
 
   useEffect(() => {
     if (payments.data?.length === 1) form.setValue("metodo_pagamento_id", payments.data[0].id);
@@ -89,7 +97,37 @@ export function CheckoutPage() {
     }
   }, [changeNeeded, form, isCashPayment]);
 
+  const confirmOrder = useCallback((result: OrderSummary, attempt: CheckoutAttempt, recovered: boolean) => {
+    const tracking = trackingUrl(result.codigo_acompanhamento ?? "");
+    if (!tracking) throw new Error("Resposta do pedido sem código de acompanhamento válido.");
+    const safeConfirmation: Partial<OrderSummary> = {
+      pedido_id: result.pedido_id, codigo_acompanhamento: result.codigo_acompanhamento, status: result.status,
+      subtotal: result.subtotal, taxa_entrega: result.taxa_entrega, total: result.total, criado_em: result.criado_em,
+      pagamento: result.pagamento, status_pagamento: result.status_pagamento,
+    };
+    rememberRecentOrder(safeConfirmation);
+    setRedirecting(true);
+    if (useCartStore.getState().revision === attempt.cartRevision) clearCart();
+    if (recovered) {
+      router.replace(tracking);
+      return;
+    }
+    if (result.pagamento?.fluxo === "INFINITEPAY") {
+      const checkout = checkoutUrl(result.pagamento.checkout_url);
+      if (checkout) {
+        try { window.location.assign(checkout); } catch { router.replace(tracking); }
+      } else router.replace(tracking);
+      return;
+    }
+    try {
+      sessionStorage.setItem(CONFIRMATION_KEY, JSON.stringify(safeConfirmation));
+      router.replace("/pedido/confirmado");
+    } catch { router.replace(tracking); }
+  }, [clearCart, router]);
+  const attempt = useOrderAttempt(hydrated ? "web" : null, confirmOrder);
+
   if (!hydrated || redirecting) return null;
+  if (attempt.blocked) return <main className="container section checkout-page" id="conteudo-principal">{attempt.notice}</main>;
   if (!items.length) return <main className="container centered-page" id="conteudo-principal"><EmptyState title="Seu carrinho está vazio" description="Adicione pelo menos um item antes de finalizar." action={<Button asChild><Link href="/"><ArrowLeft aria-hidden /> Ver cardápio</Link></Button>} /></main>;
   if (status.data && !status.data.aberta) return <main className="container centered-page" id="conteudo-principal"><ErrorState title="A loja não está aceitando pedidos" description={status.data.mensagem || "Você pode consultar o cardápio e voltar quando a loja abrir."} action={<Button asChild><Link href="/"><ArrowLeft aria-hidden /> Voltar ao cardápio</Link></Button>} /></main>;
 
@@ -114,27 +152,8 @@ export function CheckoutPage() {
         observacoes: item.observacoes || null,
       })),
     };
-    const attempt = getOrCreateAttempt(body);
     try {
-      const result = await publicService.createOrder(body, attempt.key);
-      const tracking = trackingUrl(result.codigo_acompanhamento ?? "");
-      if (!tracking) throw new Error("Resposta do pedido sem código de acompanhamento válido.");
-      const safeConfirmation: Partial<OrderSummary> = {
-        pedido_id: result.pedido_id, codigo_acompanhamento: result.codigo_acompanhamento, status: result.status,
-        subtotal: result.subtotal, taxa_entrega: result.taxa_entrega, total: result.total, criado_em: result.criado_em,
-        pagamento: result.pagamento, status_pagamento: result.status_pagamento,
-      };
-      sessionStorage.setItem(CONFIRMATION_KEY, JSON.stringify(safeConfirmation));
-      rememberRecentOrder(safeConfirmation);
-      clearAttempt();
-      setRedirecting(true);
-      clearCart();
-      if (result.pagamento?.fluxo === "INFINITEPAY") {
-        const checkout = checkoutUrl(result.pagamento.checkout_url);
-        if (checkout) {
-          try { window.location.assign(checkout); } catch { router.replace(tracking); }
-        } else router.replace(tracking);
-      } else router.replace("/pedido/confirmado");
+      await attempt.send((key) => publicService.createOrder(body, key), useCartStore.getState().revision);
     } catch (error) {
       if (error instanceof ApiError && error.code === "STORE_CLOSED") {
         await status.refetch();
@@ -146,13 +165,14 @@ export function CheckoutPage() {
       Object.entries(feedback.fields).forEach(([field, message]) => {
         if (field in form.getValues()) form.setError(field as keyof FormValues, { type: "server", message });
       });
-      setSubmitError({ ...feedback, message: `${feedback.message} Se tentar de novo sem alterar os dados, a mesma tentativa segura será reutilizada.` });
+      setSubmitError(feedback);
     }
   }
 
   return (
     <main className="container section checkout-page" id="conteudo-principal">
       <PageHeader eyebrow="Última conferência" title="Finalizar pedido" description="Seus dados são enviados somente à loja e não ficam guardados no carrinho." />
+      {attempt.notice}
       <form className="split-layout" onSubmit={form.handleSubmit(submit)} noValidate>
         <div className="stack-lg">
           <FieldGroup className="checkout-card" title="Como você quer receber?">

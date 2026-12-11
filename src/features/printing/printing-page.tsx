@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   BluetoothConnected,
@@ -15,6 +15,7 @@ import {
   Unplug,
 } from "lucide-react";
 import { PermissionGate } from "@/components/shared/permission-gate";
+import { useReprint } from "./use-reprint";
 import {
   Badge,
   Button,
@@ -51,10 +52,10 @@ const statusLabel: Record<string, string> = {
 };
 
 export function PrintingPage() {
+  const reprintMutation = useReprint();
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [pairing, setPairing] = useState<PrintPairing | null>(null);
-  const client = useQueryClient();
   const { toast } = useToast();
 
   const jobs = useQuery({
@@ -102,18 +103,6 @@ export function PrintingPage() {
     onError: (error) => toast({
       tone: "error",
       title: "Não foi possível revogar",
-      description: apiErrorMessage(error),
-    }),
-  });
-  const reprintMutation = useMutation({
-    mutationFn: adminService.requestPrint,
-    onSuccess: async () => {
-      toast({ tone: "success", title: "2ª via enfileirada" });
-      await client.invalidateQueries({ queryKey: ["print-jobs"] });
-    },
-    onError: (error) => toast({
-      tone: "error",
-      title: "2ª via não solicitada",
       description: apiErrorMessage(error),
     }),
   });
@@ -169,7 +158,7 @@ export function PrintingPage() {
         job.pedido_id && ["FALHOU", "RESULTADO_INDETERMINADO", "CONCLUIDA"].includes(String(job.status)) ? (
           <PermissionGate permission="impressoes.solicitar">
             <ConfirmDialog
-              trigger={<Button variant="ghost" size="sm"><RotateCcw aria-hidden /> 2ª via</Button>}
+              trigger={<Button variant="ghost" size="sm" disabled={reprintMutation.isPending}><RotateCcw aria-hidden /> 2ª via</Button>}
               title="Emitir 2ª via?"
               description="Confira primeiro se a comanda anterior saiu. A nova impressão será identificada como 2ª VIA e ficará na auditoria."
               confirmLabel="Enfileirar 2ª via"
@@ -183,6 +172,8 @@ export function PrintingPage() {
   const activeDevices = android.data?.dispositivos.filter((device) => device.status === "ATIVO") ?? [];
   const recentCount = activeDevices.filter(online).length;
   const uncertain = android.data?.fila.RESULTADO_INDETERMINADO ?? 0;
+  const waiting = android.data?.atrasos?.pendentes ?? 0;
+  const expired = android.data?.atrasos?.processamento_vencido ?? 0;
   const printMethod = android.isLoading
     ? "Consultando…"
     : android.isError
@@ -205,6 +196,18 @@ export function PrintingPage() {
           </Button>
         }
       />
+
+      {(waiting > 0 || expired > 0) && (
+        <div className="print-alert" role="alert">
+          <AlertTriangle aria-hidden />
+          <div>
+            <strong>Fila de impressão com atraso</strong>
+            {waiting > 0 && <p>{waiting} {waiting === 1 ? "impressão aguarda" : "impressões aguardam"} há pelo menos 5 minutos.</p>}
+            {expired > 0 && <p>{expired} {expired === 1 ? "impressão passou" : "impressões passaram"} do prazo de processamento.</p>}
+            <p>Verifique a conexão do aparelho e confira as comandas impressas antes de pedir outra via.</p>
+          </div>
+        </div>
+      )}
 
       {uncertain > 0 && (
         <div className="print-alert" role="alert">
@@ -293,7 +296,7 @@ export function PrintingPage() {
             <ErrorState
               compact
               title="Integração Android indisponível"
-              description="A migration 040 precisa estar aplicada antes de usar estes controles."
+              description="Confira sua conexão e tente consultar os aparelhos novamente."
               action={<Button onClick={() => void android.refetch()}>Tentar novamente</Button>}
             />
           ) : activeDevices.length === 0 ? (
