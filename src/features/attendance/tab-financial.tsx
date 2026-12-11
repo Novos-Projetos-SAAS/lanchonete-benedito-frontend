@@ -6,6 +6,7 @@ import { Button, Card, Dialog, Field, Input, Select } from "@/components/ui";
 import { useAuth } from "@/features/auth/auth-provider";
 import { centsToMoney, formatCurrency, moneyToCents } from "@/lib/money";
 import { formatDateTime } from "@/lib/date";
+import { STORE_NAME } from "@/lib/brand";
 import { attendanceService } from "@/services/attendance-service";
 import type { ConsumptionTab, TabCloseInput, TabStatement } from "@/types/attendance";
 import { ActionError, definitiveRejection, QueryPanel, useAttendanceAction } from "./attendance-shared";
@@ -19,7 +20,7 @@ const draft = (amount = ""): PaymentDraft => ({ key: crypto.randomUUID(), method
 function statementText(data: TabStatement) {
   const { comanda, pedidos, fechamento } = data;
   const lines = [
-    "BENEDITO", fechamento ? "COMPROVANTE DE RECEBIMENTO" : "EXTRATO DE CONSUMO - NÃO PAGO",
+    STORE_NAME.toUpperCase(), fechamento ? "COMPROVANTE DE RECEBIMENTO" : "EXTRATO DE CONSUMO - NÃO PAGO",
     "Documento não fiscal", `Comanda #${comanda.id}`,
     (fechamento ? fechamento.mesa_numero_snapshot : comanda.mesa_numero) ? `Mesa: ${fechamento ? fechamento.mesa_numero_snapshot : comanda.mesa_numero}` : "Atendimento individual",
     `Abertura: ${formatDateTime(comanda.aberto_em)}`, "--------------------------------",
