@@ -1,0 +1,92 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Button, Card, EmptyState, Field, Input, Select, Textarea } from "@/components/ui";
+import { availableBreadOptions, isAdditionalAvailable } from "@/lib/order-rules";
+import { centsToMoney, formatCurrency } from "@/lib/money";
+import { queryKeys } from "@/lib/query-keys";
+import { publicService } from "@/services/public-service";
+import { attendanceService } from "@/services/attendance-service";
+import type { ConsumptionTab, LaunchTabInput } from "@/types/attendance";
+import { buildConsumptionItem, orderItems, type ConsumptionDraft } from "./attendance-rules";
+import { ActionError, definitiveRejection, QueryPanel, useAttendanceAction } from "./attendance-shared";
+import styles from "./attendance.module.css";
+
+export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
+  const action = useAttendanceAction();
+  const menu = useQuery({ queryKey: queryKeys.menu, queryFn: publicService.menu });
+  const [search, setSearch] = useState("");
+  const [productId, setProductId] = useState("");
+  const [breadId, setBreadId] = useState("");
+  const [quantity, setQuantity] = useState(1);
+  const [extras, setExtras] = useState<Record<string, number>>({});
+  const [notes, setNotes] = useState("");
+  const [orderNotes, setOrderNotes] = useState("");
+  const [items, setItems] = useState<ConsumptionDraft[]>([]);
+  const [attempt, setAttempt] = useState<LaunchTabInput | null>(null);
+  const [confirmed, setConfirmed] = useState("");
+  const products = (menu.data ?? []).flatMap((category) => category.produtos ?? []).filter((product) => product.ativo && product.disponivel_hoje && product.preco_base != null);
+  const visible = products.filter((product) => product.nome.toLocaleLowerCase("pt-BR").includes(search.trim().toLocaleLowerCase("pt-BR")));
+  const selected = products.find((product) => product.id === productId);
+  const breads = availableBreadOptions(selected);
+  const locked = action.saving || !!attempt || tab.status !== "ABERTA";
+
+  function choose(id: string) {
+    setProductId(id); setBreadId(""); setQuantity(1); setExtras({}); setNotes(""); action.setError("");
+  }
+  function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected || locked || items.length >= 30) return;
+    try {
+      const item = buildConsumptionItem(selected, breadId, extras, quantity, notes);
+      setItems((current) => [...current, { ...item, key: crypto.randomUUID() }]);
+      choose(""); setConfirmed("");
+    } catch (cause) { action.setError(cause instanceof Error ? cause.message : "Revise o item."); }
+  }
+  function launch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!items.length || action.saving || (!attempt && tab.status !== "ABERTA")) return;
+    const body = attempt ?? { chave: crypto.randomUUID(), versao: tab.versao, itens: orderItems(items), observacoes: orderNotes.trim() || null };
+    setAttempt(body);
+    void action.run(() => attendanceService.launch(tab.id, body), (result) => {
+      setAttempt(null); setItems([]); setOrderNotes(""); choose("");
+      setConfirmed(`Pedido #${result.pedido_id} registrado. Valor confirmado: ${formatCurrency(result.total_pedido)}.`);
+    }, (cause) => { if (definitiveRejection(cause)) setAttempt(null); });
+  }
+  return <Card className={styles.stack}>
+    <h2>Lançar consumo</h2>
+    <p className="muted">Selecione os produtos. O preço final é calculado pelo servidor; nenhum pagamento ou envio à cozinha será realizado nesta etapa.</p>
+    <QueryPanel pending={menu.isPending} failed={menu.isError} retry={() => void menu.refetch()}>
+      <Field label="Buscar produto" htmlFor="attendance-search"><Input id="attendance-search" value={search} onChange={(e) => setSearch(e.target.value)} disabled={locked} /></Field>
+      {!visible.length ? <EmptyState compact title="Nenhum produto disponível" description="Confira o cardápio ou a busca." /> : <div className={styles.productGrid}>
+        {visible.map((product) => <Button key={product.id} type="button" variant="secondary" className={styles.productButton} aria-pressed={productId === product.id} disabled={locked} onClick={() => choose(product.id)}><strong>{product.nome}</strong><span>{formatCurrency(product.preco_base)}</span></Button>)}
+      </div>}
+      {selected && <form className={styles.form} onSubmit={add}>
+        <h3>Configurar {selected.nome}</h3>
+        {breads.length > 0 && <Field label="Tipo de pão" htmlFor="attendance-bread" required><Select id="attendance-bread" value={breadId} onChange={(e) => setBreadId(e.target.value)} required disabled={locked}><option value="">Escolha o pão</option>{breads.map((bread) => <option value={bread.id} key={bread.id}>{bread.nome} · +{formatCurrency(bread.acrescimo)}</option>)}</Select></Field>}
+        {(selected.adicionais ?? []).filter(isAdditionalAvailable).map((extra) => {
+          const id = extra.adicional_id || extra.id;
+          return <Field key={id} label={`${extra.nome} · +${formatCurrency(extra.preco)} por unidade`} htmlFor={`attendance-extra-${id}`}><Input id={`attendance-extra-${id}`} type="number" min={0} max={Math.min(20, extra.max_quantidade_por_item ?? 20)} step={1} value={extras[id] ?? 0} onChange={(e) => setExtras((current) => ({ ...current, [id]: Number(e.target.value) }))} disabled={locked} /></Field>;
+        })}
+        <Field label="Quantidade" htmlFor="attendance-quantity" required><Input id="attendance-quantity" type="number" min={1} max={50} required value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} disabled={locked} /></Field>
+        <Field label="Observações do item" htmlFor="attendance-item-notes"><Textarea id="attendance-item-notes" maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} disabled={locked} /></Field>
+        <Button type="submit" variant="secondary" disabled={locked || items.length >= 30}>Adicionar ao lançamento</Button>
+      </form>}
+    </QueryPanel>
+    <form className={styles.form} onSubmit={launch}>
+      <h3>Itens do lançamento ({items.length}/30)</h3>
+      {!items.length && <p className="muted">Nenhum item adicionado.</p>}
+      {items.map((item) => <div className={styles.line} key={item.key}>
+        <div><strong>{item.quantidade}× {item.name}</strong><p className="muted">{item.description || "Configuração padrão"}</p>{item.observacoes && <small>{item.observacoes}</small>}</div>
+        <div className={styles.stack}><strong>{formatCurrency(centsToMoney(item.unitCents * item.quantidade))}</strong><Button type="button" variant="ghost" size="sm" disabled={locked} onClick={() => setItems((current) => current.filter((entry) => entry.key !== item.key))}>Remover</Button></div>
+      </div>)}
+      <Field label="Observações do pedido" htmlFor="attendance-order-notes"><Textarea id="attendance-order-notes" maxLength={500} value={orderNotes} onChange={(e) => setOrderNotes(e.target.value)} disabled={locked} /></Field>
+      <strong className={styles.total}>Estimativa: {formatCurrency(centsToMoney(items.reduce((sum, item) => sum + item.unitCents * item.quantidade, 0)))}</strong>
+      {attempt && <p role="status">Envio não confirmado. Reenvie a mesma tentativa, sem modificar os itens.</p>}
+      {confirmed && <p role="status">{confirmed}</p>}
+      <ActionError message={action.error} />
+      <Button type="submit" disabled={!items.length || (!attempt && tab.status !== "ABERTA")} loading={action.saving}>{attempt ? "Repetir lançamento" : "Registrar lançamento"}</Button>
+    </form>
+  </Card>;
+}
