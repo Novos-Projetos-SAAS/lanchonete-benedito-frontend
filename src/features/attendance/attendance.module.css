@@ -1,0 +1,26 @@
+.workspace { display: grid; gap: 1.25rem; min-width: 0; }
+.toolbar, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.toolbar { align-items: end; }
+.toolbar > :first-child { min-width: min(100%, 13rem); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: .9rem; }
+.tableCard { display: flex; flex-direction: column; align-items: flex-start; gap: .65rem; min-width: 0; border-top: 3px solid var(--border); }
+.tableCard[data-state="LIVRE"] { border-top-color: #25803d; }
+.tableCard[data-state="OCUPADA"] { border-top-color: var(--brand); }
+.tableCard[data-state="FECHANDO"] { border-top-color: #966200; }
+.tableCard h2 { font-size: 1.1rem; overflow-wrap: anywhere; margin: 0; }
+.tableCard p, .tableCard small { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; }
+.tableCard .actions { margin-top: auto; }
+.stateTag { border: 1px solid var(--border); padding: .18rem .55rem; border-radius: 999px; font-size: .82rem; font-weight: 700; color: var(--text-muted); background: var(--surface-muted); }
+.stateTag[data-state="LIVRE"], .stateTag[data-state="ABERTA"], .stateTag[data-state="PAGA"] { background: #e8f5eb; color: #185e32; border-color: #a9d4b5; }
+.stateTag[data-state="OCUPADA"] { background: var(--brand-soft); color: var(--brand-hover); border-color: var(--brand); }
+.stateTag[data-state="FECHANDO"], .stateTag[data-state="AGUARDANDO_PAGAMENTO"] { background: #fff5d8; color: #795100; border-color: #e5ca8b; }
+.total { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.form, .stack { display: grid; gap: .9rem; min-width: 0; }
+.error { color: #9e2020; font-weight: 600; overflow-wrap: anywhere; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.line { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .5rem; padding-block: .65rem; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.line:last-child { border-bottom: 0; }
+.notice { padding: .8rem; border-radius: .5rem; border: 1px solid var(--border); background: var(--surface-muted); color: var(--text-muted); }
+.productGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: .6rem; }
+.productButton { display: grid; gap: .3rem; text-align: left; min-width: 0; }
+@media (max-width: 740px) { .split { grid-template-columns: minmax(0, 1fr); } .toolbar > :first-child { width: 100%; } }
