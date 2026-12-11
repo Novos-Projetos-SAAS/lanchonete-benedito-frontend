@@ -38,6 +38,7 @@ const nav = [
   { href: "/admin/mesas", label: "Mesas", icon: Store, permission: "mesas.listar" },
   { href: "/admin/comandas", label: "Comandas", icon: ReceiptText, permission: "comandas.listar" },
   { href: "/admin/cozinha", label: "Cozinha", icon: UtensilsCrossed, permission: "comandas.listar" },
+  { href: "/admin/caixa", label: "Caixa", icon: ReceiptText, permission: "caixa.listar" },
   { href: "/admin/produtos", label: "Produtos", icon: ShoppingBasket, permission: "produtos.listar" },
   { href: "/admin/categorias", label: "Categorias", icon: BookOpen, permission: "categorias.listar" },
   { href: "/admin/paes", label: "Pães", icon: Boxes, permission: "paes.listar" },

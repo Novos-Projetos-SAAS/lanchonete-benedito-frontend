@@ -1,0 +1,148 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Button, Card, Dialog, EmptyState, Field, Input, PageHeader } from "@/components/ui";
+import { useAuth } from "@/features/auth/auth-provider";
+import { formatDateTime } from "@/lib/date";
+import { cashService } from "@/services/cash-service";
+import type { CashSummary, CashOpenInput, CashMoveInput, CashShift, CashGroup } from "@/types/cash";
+import { ActionError, AttendancePager, QueryPanel, definitiveRejection, useAttendanceAction } from "@/features/attendance/attendance-shared";
+import { parsePaymentCents } from "@/features/attendance/payment-rules";
+import { cashCsv, decimal, displayMoney, reportTotals, signedCents } from "./cash-rules";
+import styles from "@/features/attendance/attendance.module.css";
+
+const money = (v: string | null) => v == null ? "—" : displayMoney(v);
+const labels = { RECEBIMENTO: "Recebimento", ESTORNO: "Estorno", SANGRIA: "Sangria", SUPRIMENTO: "Suprimento" };
+const origins = { COMANDA: "Comanda", ENTREGA: "Delivery", RETIRADA: "Retirada", INFINITEPAY: "InfinitePay", CAIXA: "Caixa" };
+const groupKey = (r: CashGroup) => [r.tipo, r.origem, r.metodo].join("/");
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
+function Summary({ data }: { data: CashSummary }) {
+  const { caixa, resumo } = data;
+  const cards = [["Saldo inicial", caixa.saldo_inicial], ["Recebimentos brutos", resumo.recebimentos], ["Estornos", resumo.estornos], ["Recebimentos líquidos", resumo.liquido], ["Sangrias", resumo.sangrias], ["Suprimentos", resumo.suprimentos], ["Dinheiro esperado", resumo.dinheiro_esperado], ...(caixa.status === "FECHADO" ? [["Dinheiro contado", caixa.dinheiro_contado], ["Diferença", caixa.diferenca]] : [])];
+  return <div className={styles.stack}>
+    <p>Caixa #{caixa.id} · {caixa.status === "ABERTO" ? "Aberto" : "Fechado"} · Operador de abertura #{caixa.aberto_por}</p>
+    <small>{formatDateTime(caixa.aberto_em)}{caixa.fechado_em ? ` — ${formatDateTime(caixa.fechado_em)} · Fechado por #${caixa.fechado_por}` : ""}</small>
+    <div className={styles.grid}>{cards.map(([title, value]) => <Card key={title} className={styles.stack}><small>{title}</small><strong className={styles.total}>{money(value)}</strong></Card>)}</div>
+    {caixa.motivo_diferenca && <p>Justificativa: {caixa.motivo_diferenca}</p>}
+    <h3>Totais por origem e forma</h3>
+    {data.grupos.length ? data.grupos.map((row) => <div className={styles.line} key={groupKey(row)}><div>{labels[row.tipo]} · {origins[row.origem]}<small> · {row.metodo} · {row.quantidade} registros</small></div><strong>{money(row.valor)}</strong></div>) : <p className="muted">Nenhum movimento neste turno.</p>}
+  </div>;
+}
+
+function CashForm({ mode, data, onClose }: { mode: "ABRIR" | "SANGRIA" | "SUPRIMENTO" | "FECHAR"; data?: CashSummary; onClose: () => void }) {
+  const action = useAttendanceAction();
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [attempt, setAttempt] = useState<CashOpenInput | CashMoveInput | null>(null);
+  const parsed = parsePaymentCents(amount);
+  const locked = action.saving || !!attempt;
+  const expected = data?.resumo.dinheiro_esperado ?? "0.00";
+  const difference = parsed == null ? null : BigInt(parsed) - signedCents(expected);
+  const valid = parsed != null && (mode === "ABRIR" || mode === "FECHAR" || (parsed > 0 && !!reason.trim())) && (mode !== "FECHAR" || (confirmed && (difference === 0n || !!reason.trim())));
+  const title = { ABRIR: "Abrir caixa", SANGRIA: "Registrar sangria", SUPRIMENTO: "Registrar suprimento", FECHAR: "Conferir e fechar caixa" }[mode];
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (action.saving || (!attempt && !valid)) return;
+    const value = parsed == null ? "" : decimal(BigInt(parsed));
+    const handleError = (cause: unknown) => { if (definitiveRejection(cause)) setAttempt(null); };
+    if (mode === "ABRIR") {
+      const body = (attempt as CashOpenInput | null) ?? { chave: crypto.randomUUID(), saldo_inicial: value };
+      setAttempt(body); void action.run(() => cashService.open(body), onClose, handleError);
+    } else if (data && mode === "FECHAR") {
+      void action.run(() => cashService.close(data.caixa.id, { versao: data.caixa.versao, dinheiro_esperado: expected, dinheiro_contado: value, ...(reason.trim() ? { motivo_diferenca: reason.trim() } : {}) }), onClose);
+    } else if (data && (mode === "SANGRIA" || mode === "SUPRIMENTO")) {
+      const body = (attempt as CashMoveInput | null) ?? { chave: crypto.randomUUID(), versao: data.caixa.versao, tipo: mode, valor: value, motivo: reason.trim() };
+      setAttempt(body); void action.run(() => cashService.move(data.caixa.id, body), onClose, handleError);
+    }
+  }
+  return <Dialog open title={title} onOpenChange={(open) => { if (!open && !locked) onClose(); }}>
+    <form className={styles.form} onSubmit={submit}>
+      {mode === "FECHAR" && <p>Dinheiro esperado: <strong>{money(expected)}</strong>. Se houver novos movimentos, atualize e faça a conferência novamente.</p>}
+      <Field label={mode === "ABRIR" ? "Saldo inicial em dinheiro (R$)" : mode === "FECHAR" ? "Dinheiro contado (R$)" : "Valor em dinheiro (R$)"} htmlFor="cash-amount" required><Input id="cash-amount" inputMode="decimal" value={amount} maxLength={14} required disabled={locked} onChange={(e) => { setAmount(e.target.value); setConfirmed(false); }} /></Field>
+      {mode !== "ABRIR" && <Field label={mode === "FECHAR" ? "Justificativa da diferença (se houver)" : "Motivo"} htmlFor="cash-reason" required={mode !== "FECHAR" || (difference !== null && difference !== 0n)}><Input id="cash-reason" value={reason} maxLength={500} disabled={locked} onChange={(e) => { setReason(e.target.value); setConfirmed(false); }} /></Field>}
+      {mode === "FECHAR" && <><p>Diferença: {difference == null ? "—" : money(decimal(difference))}</p><label><input type="checkbox" checked={confirmed} disabled={locked} onChange={(e) => setConfirmed(e.target.checked)} /> Conferi o dinheiro físico deste turno.</label></>}
+      {attempt && <p className={styles.notice}>Operação sem confirmação. Repita o mesmo envio; não efetue outra movimentação física.</p>}
+      <ActionError message={action.error} />
+      <Button type="submit" loading={action.saving} disabled={!attempt && !valid}>{attempt ? "Repetir confirmação" : title}</Button>
+      <Button type="button" variant="secondary" onClick={onClose} disabled={locked}>Voltar</Button>
+    </form>
+  </Dialog>;
+}
+
+function ShiftDetail({ shift, onClose }: { shift: CashShift; onClose: () => void }) {
+  const [page, setPage] = useState(1);
+  const detail = useQuery({ queryKey: ["attendance", "cash", "detail", shift.id], queryFn: () => cashService.detail(shift.id) });
+  const movements = useQuery({ queryKey: ["attendance", "cash", "moves", shift.id, page], queryFn: () => cashService.movements(shift.id, page) });
+  return <Dialog open title={`Caixa #${shift.id}`} onOpenChange={(open) => { if (!open) onClose(); }}>
+    <QueryPanel pending={detail.isPending} failed={detail.isError} retry={() => void detail.refetch()}>{detail.data && <Summary data={detail.data} />}</QueryPanel>
+    <h3>Movimentos do turno</h3>
+    <QueryPanel pending={movements.isPending} failed={movements.isError} retry={() => void movements.refetch()}>
+      {movements.data?.items.map((row) => <div key={row.id} className={styles.line}><div>{labels[row.tipo]} · {origins[row.origem]} · {row.metodo}<p>{formatDateTime(row.criado_em)}{row.usuario_id ? ` · Operador #${row.usuario_id}` : ""}{row.pedido_id ? ` · Pedido #${row.pedido_id}` : ""}</p>{row.motivo && <p>{row.motivo}</p>}</div><strong>{money(row.valor)}</strong></div>)}
+      {!movements.data?.items.length && <p>Nenhum movimento.</p>}
+      <AttendancePager pagination={movements.data?.pagination} onPage={setPage} />
+    </QueryPanel>
+  </Dialog>;
+}
+
+function PeriodReport() {
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  const [period, setPeriod] = useState<{ from: string; to: string } | null>(null);
+  const report = useQuery({ queryKey: ["attendance", "cash", "report", period], queryFn: () => cashService.report(period!.from, period!.to), enabled: !!period });
+  const rows = report.data ?? [];
+  const totals = reportTotals(rows);
+  function download() {
+    if (!period || !report.data) return;
+    const url = URL.createObjectURL(new Blob(["\ufeff", cashCsv(rows)], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a"); link.href = url; link.download = `recebimentos-${period.from}-${period.to}.csv`; link.click(); URL.revokeObjectURL(url);
+  }
+  return <Card className={styles.stack}>
+    <h2>Relatório de recebimentos por período</h2>
+    <p className="muted">Inclui eventos registrados após a ativação do módulo, inclusive sem caixa aberto. Não é extrato bancário nem histórico retroativo.</p>
+    <form className={styles.toolbar} onSubmit={(event) => { event.preventDefault(); if (from && to && from <= to) setPeriod({ from, to }); }}>
+      <Field label="Data inicial" htmlFor="cash-from"><Input id="cash-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} required /></Field>
+      <Field label="Data final" htmlFor="cash-to"><Input id="cash-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} required /></Field>
+      <Button type="submit" disabled={!from || !to || from > to}>Consultar</Button>
+    </form>
+    {period && <QueryPanel pending={report.isPending} failed={report.isError} retry={() => void report.refetch()}>
+      <p>{period.from} a {period.to} · Horário de São Paulo</p>
+      <div className={styles.grid}>{[["Recebimentos", totals.recebimentos], ["Estornos", totals.estornos], ["Líquido", totals.liquido], ["Líquido sem caixa", totals.semCaixa]].map(([label, value]) => <Card key={String(label)}><small>{label}</small><p className={styles.total}>{money(decimal(value as bigint))}</p></Card>)}</div>
+      <Button variant="secondary" onClick={download} disabled={!report.data || report.isFetching}>Exportar CSV</Button>
+      {!rows.length && <p>Nenhum evento registrado no período.</p>}
+      <div className={styles.stack}>{rows.map((row) => <div className={styles.line} key={`${row.dia}/${groupKey(row)}/${row.vinculado}`}><div>{row.dia} · {labels[row.tipo]} · {origins[row.origem]}<p>{row.metodo} · {row.vinculado ? "Em caixa" : "Sem caixa"} · {row.quantidade} registros</p></div><strong>{money(row.valor)}</strong></div>)}</div>
+    </QueryPanel>}
+  </Card>;
+}
+
+export function CashPage() {
+  const { hasPermission } = useAuth();
+  const [page, setPage] = useState(1);
+  const [form, setForm] = useState<{ mode: "ABRIR" | "SANGRIA" | "SUPRIMENTO" | "FECHAR"; data?: CashSummary } | null>(null);
+  const [detail, setDetail] = useState<CashShift | null>(null);
+  const current = useQuery({ queryKey: ["attendance", "cash", "current"], queryFn: cashService.current, refetchInterval: 15000 });
+  const history = useQuery({ queryKey: ["attendance", "cash", "history", page], queryFn: () => cashService.history(page), refetchInterval: 15000 });
+  return <div className={styles.workspace}>
+    <PageHeader eyebrow="Financeiro" title="Caixa" description="Abertura, movimentos, conferência de dinheiro físico e histórico." actions={<Button variant="secondary" onClick={() => { void current.refetch(); void history.refetch(); }}>Atualizar</Button>} />
+    <p className={styles.notice}>Recebimentos digitais não entram no dinheiro físico. Pagamentos sem turno aberto ficam registrados separadamente; confira os relatórios antes de fechar.</p>
+    <QueryPanel pending={current.isPending} failed={current.isError} retry={() => void current.refetch()}>
+      {current.data ? <Card className={styles.stack}><Summary data={current.data} /><div className={styles.actions}>
+        <Button variant="secondary" onClick={() => setDetail(current.data!.caixa)}>Ver movimentos</Button>
+        {hasPermission("caixa.movimentar") && <><Button variant="secondary" onClick={() => setForm({ mode: "SANGRIA", data: current.data! })}>Sangria</Button><Button variant="secondary" onClick={() => setForm({ mode: "SUPRIMENTO", data: current.data! })}>Suprimento</Button></>}
+        {hasPermission("caixa.fechar") && <Button onClick={() => setForm({ mode: "FECHAR", data: current.data! })}>Fechar caixa</Button>}
+      </div></Card> : <Card className={styles.stack}><EmptyState title="Nenhum caixa aberto" description="Inicie um turno com o dinheiro físico inicial." />{hasPermission("caixa.abrir") && <Button onClick={() => setForm({ mode: "ABRIR" })}>Abrir caixa</Button>}</Card>}
+    </QueryPanel>
+    <Card className={styles.stack}><h2>Caixas fechados</h2>
+      <QueryPanel pending={history.isPending} failed={history.isError} retry={() => void history.refetch()}>
+        {history.data?.items.map((shift) => <div className={styles.line} key={shift.id}><div><strong>Caixa #{shift.id}</strong><p>{formatDateTime(shift.aberto_em)} — {shift.fechado_em ? formatDateTime(shift.fechado_em) : "—"}</p><small>Diferença: {money(shift.diferenca)}</small></div><Button variant="secondary" onClick={() => setDetail(shift)}>Ver fechamento</Button></div>)}
+        {!history.data?.items.length && <p>Nenhum caixa fechado.</p>}
+        <AttendancePager pagination={history.data?.pagination} onPage={setPage} />
+      </QueryPanel>
+    </Card>
+    <PeriodReport />
+    {form && <CashForm mode={form.mode} data={form.data} onClose={() => setForm(null)} />}
+    {detail && <ShiftDetail shift={detail} onClose={() => setDetail(null)} />}
+  </div>;
+}
