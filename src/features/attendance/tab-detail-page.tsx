@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Card, Dialog, EmptyState, Field, Input, PageHeader, StatusBadge } from "@/components/ui";
+import { Button, Card, Dialog, EmptyState, Field, Input, PageHeader } from "@/components/ui";
 import { useAuth } from "@/features/auth/auth-provider";
 import { formatCurrency } from "@/lib/money";
 import { formatDateTime } from "@/lib/date";
@@ -13,6 +13,7 @@ import type { ConsumptionTab, TabOrder } from "@/types/attendance";
 import { ActionError, AttendancePager, QueryPanel, StateTag, useAttendanceAction } from "./attendance-shared";
 import { TabLaunch } from "./tab-launch";
 import styles from "./attendance.module.css";
+import { localOrderLabel } from "./kitchen-rules";
 import { AttendanceConnection } from "./attendance-connection";
 
 function TransferDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () => void }) {
@@ -60,7 +61,7 @@ function OrderPreview({ id, order, onClose }: { id: string; order: TabOrder; onC
   return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} title={`Pedido #${order.id}`}>
     <QueryPanel pending={query.isPending} failed={query.isError} retry={() => void query.refetch()}>
       {query.data && <div className={styles.stack}>
-        <StatusBadge status={query.data.status} />
+        <span className={styles.stateTag}>{localOrderLabel(query.data.status)}</span>
         {query.data.itens.map((item) => <div className={styles.line} key={item.id}><div><strong>{item.quantidade}× {item.produto_nome_snapshot}</strong>{item.tipo_pao_nome_snapshot && <p>{item.tipo_pao_nome_snapshot}</p>}{item.adicionais.map((extra) => <p key={extra.id}>{extra.quantidade_por_unidade}× {extra.nome_snapshot} por unidade</p>)}{item.observacoes && <p>{item.observacoes}</p>}</div><strong>{formatCurrency(item.subtotal)}</strong></div>)}
         {query.data.observacoes && <p>{query.data.observacoes}</p>}
         <strong>Total: {formatCurrency(query.data.total)}</strong>
@@ -116,7 +117,7 @@ export function TabDetailPage() {
             <QueryPanel pending={orders.isPending} failed={orders.isError} retry={() => void orders.refetch()}>
               {!orders.data?.items.length && <EmptyState compact title="Nenhum pedido nesta página" description="Os lançamentos aparecerão aqui." />}
               {orders.data?.items.map((order) => <div key={order.id} className={styles.stack}>
-                <div className={styles.line}><div><strong>Pedido #{order.id}</strong><p><StatusBadge status={order.status} /></p><small>{formatDateTime(order.criado_em)}</small></div><strong>{formatCurrency(order.total)}</strong></div>
+                <div className={styles.line}><div><strong>Pedido #{order.id}</strong><p><span className={styles.stateTag}>{localOrderLabel(order.status)}</span></p><small>{formatDateTime(order.criado_em)}</small></div><strong>{formatCurrency(order.total)}</strong></div>
                 <div className={styles.actions}><Button variant="secondary" size="sm" onClick={() => setPreview(order)}>Ver itens</Button>{tab.status === "ABERTA" && ["PENDENTE", "EM_PREPARO", "PRONTO_PARA_RETIRADA"].includes(order.status) && hasPermission("comandas.cancelar_pedido") && <Button size="sm" variant="danger" onClick={() => setCancel({ tab, order })}>Cancelar pedido</Button>}</div>
               </div>)}
               <AttendancePager pagination={orders.data?.pagination} onPage={setPage} />

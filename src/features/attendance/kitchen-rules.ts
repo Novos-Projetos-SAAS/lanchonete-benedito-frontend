@@ -5,3 +5,7 @@ export const nextKitchenAction: Record<KitchenStatus, { status: NextKitchenStatu
   EM_PREPARO: { status: "PRONTO_PARA_RETIRADA", label: "Marcar pronto" },
   PRONTO_PARA_RETIRADA: { status: "ENTREGUE", label: "Confirmar servido" },
 };
+
+export function localOrderLabel(status: KitchenStatus | "ENTREGUE" | "CANCELADO") {
+  return status === "ENTREGUE" ? "Servido" : status === "CANCELADO" ? "Cancelado" : kitchenLabels[status];
+}

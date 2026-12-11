@@ -14,3 +14,12 @@ Branch feat/comandas, módulo administrativo separado dos fluxos de entrega e re
 ## Validação pendente
 
 Executar npm ci, npm run lint, npm run typecheck, npm test e npm run build. Validar também API real em ambiente de teste, permisos por operador, teclado, viewport móvel, erros de versão, retentativas e regressão dos pedidos convencionais. A publicação em branch isolada não representa aprovação de execução.
+
+## Etapa de cozinha e impressão
+
+- /admin/cozinha: fila de consumo local, ordenada por lançamento, com mesa atual, produtos, pães, adicionais e observações. Filtro por etapa e paginação.
+- Leitura exige comandas.listar; avanço exige comandas.producao. Avanço sequencial: aguardando preparo, em preparo, pronto para servir, servido.
+- Socket /admin recebe sinal atendimento_atualizado sem informações pessoais; consultas são invalidadas e refeitas usando as permissões normais. Atualização periódica de 15 segundos permanece como contingência.
+- Cancelamento não permite pedidos servidos; requer confirmação de ciência da cozinha se houve preparo ou impressão. Impressões ativas bloqueiam cancelamento até resolução.
+- Impressão automática usa configuração existente do backend; reimpressão manual de consumo local e extrato financeiro ainda não disponíveis. Fechamento/pagamento seguem pendentes.
+- Não há homologação visual, do dispositivo físico ou de integração; validar antes de produção.
