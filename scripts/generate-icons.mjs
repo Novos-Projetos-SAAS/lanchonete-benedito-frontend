@@ -18,8 +18,10 @@ await renderIcon(342)
   .png().toFile(path.join(target, "icon-maskable-512.png"));
 await renderIcon(512).png().toFile(path.join(root, "src", "app", "icon.png"));
 
-const favicon = await renderIcon(48).png().toBuffer();
-await writeFile(path.join(target, "favicon-48.png"), favicon);
+const faviconPng = await renderIcon(48).png().toBuffer();
+await writeFile(path.join(target, "favicon-48.png"), faviconPng);
+// O Turbopack exige PNG RGBA para a entrada de 32 bits do ICO.
+const favicon = await sharp(faviconPng).ensureAlpha().png().toBuffer();
 const icoHeader = Buffer.alloc(22);
 icoHeader.writeUInt16LE(1, 2);
 icoHeader.writeUInt16LE(1, 4);
