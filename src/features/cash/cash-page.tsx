@@ -16,11 +16,15 @@ const money = (v: string | null) => v == null ? "—" : displayMoney(v);
 const labels = { RECEBIMENTO: "Recebimento", ESTORNO: "Estorno", SANGRIA: "Sangria", SUPRIMENTO: "Suprimento" };
 const origins = { COMANDA: "Comanda", ENTREGA: "Delivery", RETIRADA: "Retirada", INFINITEPAY: "InfinitePay", CAIXA: "Caixa" };
 const groupKey = (r: CashGroup) => [r.tipo, r.origem, r.metodo].join("/");
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const today = () => {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+};
 
 function Summary({ data }: { data: CashSummary }) {
   const { caixa, resumo } = data;
-  const cards = [["Saldo inicial", caixa.saldo_inicial], ["Recebimentos brutos", resumo.recebimentos], ["Estornos", resumo.estornos], ["Recebimentos líquidos", resumo.liquido], ["Sangrias", resumo.sangrias], ["Suprimentos", resumo.suprimentos], ["Dinheiro esperado", resumo.dinheiro_esperado], ...(caixa.status === "FECHADO" ? [["Dinheiro contado", caixa.dinheiro_contado], ["Diferença", caixa.diferenca]] : [])];
+  const cards: Array<[string, string | null]> = [["Saldo inicial", caixa.saldo_inicial], ["Recebimentos brutos", resumo.recebimentos], ["Estornos", resumo.estornos], ["Recebimentos líquidos", resumo.liquido], ["Sangrias", resumo.sangrias], ["Suprimentos", resumo.suprimentos], ["Dinheiro esperado", resumo.dinheiro_esperado], ...(caixa.status === "FECHADO" ? [["Dinheiro contado", caixa.dinheiro_contado], ["Diferença", caixa.diferenca]] as Array<[string, string | null]> : [])];
   return <div className={styles.stack}>
     <p>Caixa #{caixa.id} · {caixa.status === "ABERTO" ? "Aberto" : "Fechado"} · Operador de abertura #{caixa.aberto_por}</p>
     <small>{formatDateTime(caixa.aberto_em)}{caixa.fechado_em ? ` — ${formatDateTime(caixa.fechado_em)} · Fechado por #${caixa.fechado_por}` : ""}</small>
@@ -41,7 +45,7 @@ function CashForm({ mode, data, onClose }: { mode: "ABRIR" | "SANGRIA" | "SUPRIM
   const locked = action.saving || !!attempt;
   const expected = data?.resumo.dinheiro_esperado ?? "0.00";
   const difference = parsed == null ? null : BigInt(parsed) - signedCents(expected);
-  const valid = parsed != null && (mode === "ABRIR" || mode === "FECHAR" || (parsed > 0 && !!reason.trim())) && (mode !== "FECHAR" || (confirmed && (difference === 0n || !!reason.trim())));
+  const valid = parsed != null && (mode === "ABRIR" || mode === "FECHAR" || (parsed > 0 && !!reason.trim())) && (mode !== "FECHAR" || (confirmed && (difference === BigInt(0) || !!reason.trim())));
   const title = { ABRIR: "Abrir caixa", SANGRIA: "Registrar sangria", SUPRIMENTO: "Registrar suprimento", FECHAR: "Conferir e fechar caixa" }[mode];
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,7 +66,7 @@ function CashForm({ mode, data, onClose }: { mode: "ABRIR" | "SANGRIA" | "SUPRIM
     <form className={styles.form} onSubmit={submit}>
       {mode === "FECHAR" && <p>Dinheiro esperado: <strong>{money(expected)}</strong>. Se houver novos movimentos, atualize e faça a conferência novamente.</p>}
       <Field label={mode === "ABRIR" ? "Saldo inicial em dinheiro (R$)" : mode === "FECHAR" ? "Dinheiro contado (R$)" : "Valor em dinheiro (R$)"} htmlFor="cash-amount" required><Input id="cash-amount" inputMode="decimal" value={amount} maxLength={14} required disabled={locked} onChange={(e) => { setAmount(e.target.value); setConfirmed(false); }} /></Field>
-      {mode !== "ABRIR" && <Field label={mode === "FECHAR" ? "Justificativa da diferença (se houver)" : "Motivo"} htmlFor="cash-reason" required={mode !== "FECHAR" || (difference !== null && difference !== 0n)}><Input id="cash-reason" value={reason} maxLength={500} disabled={locked} onChange={(e) => { setReason(e.target.value); setConfirmed(false); }} /></Field>}
+      {mode !== "ABRIR" && <Field label={mode === "FECHAR" ? "Justificativa da diferença (se houver)" : "Motivo"} htmlFor="cash-reason" required={mode !== "FECHAR" || (difference !== null && difference !== BigInt(0))}><Input id="cash-reason" value={reason} maxLength={500} disabled={locked} onChange={(e) => { setReason(e.target.value); setConfirmed(false); }} /></Field>}
       {mode === "FECHAR" && <><p>Diferença: {difference == null ? "—" : money(decimal(difference))}</p><label><input type="checkbox" checked={confirmed} disabled={locked} onChange={(e) => setConfirmed(e.target.checked)} /> Conferi o dinheiro físico deste turno.</label></>}
       {attempt && <p className={styles.notice}>Operação sem confirmação. Repita o mesmo envio; não efetue outra movimentação física.</p>}
       <ActionError message={action.error} />
@@ -94,6 +98,7 @@ function PeriodReport() {
   const report = useQuery({ queryKey: ["attendance", "cash", "report", period], queryFn: () => cashService.report(period!.from, period!.to), enabled: !!period });
   const rows = report.data ?? [];
   const totals = reportTotals(rows);
+  const reportCards: Array<[string, bigint]> = [["Recebimentos", totals.recebimentos], ["Estornos", totals.estornos], ["Líquido", totals.liquido], ["Líquido sem caixa", totals.semCaixa]];
   function download() {
     if (!period || !report.data) return;
     const url = URL.createObjectURL(new Blob(["\ufeff", cashCsv(rows)], { type: "text/csv;charset=utf-8" }));
@@ -109,7 +114,7 @@ function PeriodReport() {
     </form>
     {period && <QueryPanel pending={report.isPending} failed={report.isError} retry={() => void report.refetch()}>
       <p>{period.from} a {period.to} · Horário de São Paulo</p>
-      <div className={styles.grid}>{[["Recebimentos", totals.recebimentos], ["Estornos", totals.estornos], ["Líquido", totals.liquido], ["Líquido sem caixa", totals.semCaixa]].map(([label, value]) => <Card key={String(label)}><small>{label}</small><p className={styles.total}>{money(decimal(value as bigint))}</p></Card>)}</div>
+      <div className={styles.grid}>{reportCards.map(([label, value]) => <Card key={label}><small>{label}</small><p className={styles.total}>{money(decimal(value))}</p></Card>)}</div>
       <Button variant="secondary" onClick={download} disabled={!report.data || report.isFetching}>Exportar CSV</Button>
       {!rows.length && <p>Nenhum evento registrado no período.</p>}
       <div className={styles.stack}>{rows.map((row) => <div className={styles.line} key={`${row.dia}/${groupKey(row)}/${row.vinculado}`}><div>{row.dia} · {labels[row.tipo]} · {origins[row.origem]}<p>{row.metodo} · {row.vinculado ? "Em caixa" : "Sem caixa"} · {row.quantidade} registros</p></div><strong>{money(row.valor)}</strong></div>)}</div>
