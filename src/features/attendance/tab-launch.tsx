@@ -3,13 +3,13 @@
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Card, EmptyState, Field, Input, Select, Textarea } from "@/components/ui";
-import { availableBreadOptions, isAdditionalAvailable } from "@/lib/order-rules";
+import { availableBreadOptions } from "@/lib/order-rules";
 import { centsToMoney, formatCurrency } from "@/lib/money";
 import { queryKeys } from "@/lib/query-keys";
 import { publicService } from "@/services/public-service";
 import { attendanceService } from "@/services/attendance-service";
 import type { ConsumptionTab, LaunchTabInput } from "@/types/attendance";
-import { buildConsumptionItem, orderItems, type ConsumptionDraft } from "./attendance-rules";
+import { buildConsumptionItem, isMenuAdditionalAvailable, orderItems, type ConsumptionDraft } from "./attendance-rules";
 import { ActionError, definitiveRejection, QueryPanel, useAttendanceAction } from "./attendance-shared";
 import styles from "./attendance.module.css";
 
@@ -65,7 +65,7 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
       {selected && <form className={styles.form} onSubmit={add}>
         <h3>Configurar {selected.nome}</h3>
         {breads.length > 0 && <Field label="Tipo de pão" htmlFor="attendance-bread" required><Select id="attendance-bread" value={breadId} onChange={(e) => setBreadId(e.target.value)} required disabled={locked}><option value="">Escolha o pão</option>{breads.map((bread) => <option value={bread.id} key={bread.id}>{bread.nome} · +{formatCurrency(bread.acrescimo)}</option>)}</Select></Field>}
-        {(selected.adicionais ?? []).filter(isAdditionalAvailable).map((extra) => {
+        {(selected.adicionais ?? []).filter(isMenuAdditionalAvailable).map((extra) => {
           const id = extra.adicional_id || extra.id;
           return <Field key={id} label={`${extra.nome} · +${formatCurrency(extra.preco)} por unidade`} htmlFor={`attendance-extra-${id}`}><Input id={`attendance-extra-${id}`} type="number" min={0} max={Math.min(20, extra.max_quantidade_por_item ?? 20)} step={1} value={extras[id] ?? 0} onChange={(e) => setExtras((current) => ({ ...current, [id]: Number(e.target.value) }))} disabled={locked} /></Field>;
         })}
@@ -83,7 +83,7 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
       </div>)}
       <Field label="Observações do pedido" htmlFor="attendance-order-notes"><Textarea id="attendance-order-notes" maxLength={500} value={orderNotes} onChange={(e) => setOrderNotes(e.target.value)} disabled={locked} /></Field>
       <strong className={styles.total}>Estimativa: {formatCurrency(centsToMoney(items.reduce((sum, item) => sum + item.unitCents * item.quantidade, 0)))}</strong>
-      {attempt && <p role="status">Envio não confirmado. Reenvie a mesma tentativa, sem modificar os itens.</p>}
+      {attempt && <p role="status">Envio não confirmado. Reenvie a mesma tentativa, sem modificar os itens ou sair desta tela.</p>}
       {confirmed && <p role="status">{confirmed}</p>}
       <ActionError message={action.error} />
       <Button type="submit" disabled={!items.length || (!attempt && tab.status !== "ABERTA")} loading={action.saving}>{attempt ? "Repetir lançamento" : "Registrar lançamento"}</Button>

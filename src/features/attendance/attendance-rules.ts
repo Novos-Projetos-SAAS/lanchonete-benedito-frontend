@@ -1,6 +1,11 @@
-import { availableBreadOptions, isAdditionalAvailable, validateProductSelection } from "@/lib/order-rules";
+import { availableBreadOptions, validateProductSelection } from "@/lib/order-rules";
 import { moneyToCents } from "@/lib/money";
-import type { OrderItemInput, Product } from "@/types/domain";
+import type { AdditionalOption, OrderItemInput, Product } from "@/types/domain";
+
+// O endpoint publico ja filtra os adicionais ativos/disponiveis e nao retorna essas flags.
+export function isMenuAdditionalAvailable(item: AdditionalOption) {
+  return item.ativo !== false && item.disponivel_hoje !== false;
+}
 
 export interface ConsumptionDraft extends OrderItemInput {
   key: string;
@@ -15,7 +20,7 @@ export function buildConsumptionItem(product: Product, breadId: string, extras: 
   const errors = validateProductSelection(product, extras, breadId);
   if (errors.length) throw new Error(errors.join(" "));
   const bread = availableBreadOptions(product).find((option) => option.id === breadId);
-  const available = (product.adicionais ?? []).filter(isAdditionalAvailable);
+  const available = (product.adicionais ?? []).filter(isMenuAdditionalAvailable);
   const selected = Object.entries(extras).filter(([, qty]) => qty !== 0).map(([id, qty]) => {
     const option = available.find((entry) => (entry.adicional_id || entry.id) === id);
     if (!option || !Number.isInteger(qty) || qty < 1 || qty > Math.min(20, option.max_quantidade_por_item ?? 20)) throw new Error("Revise os adicionais selecionados.");

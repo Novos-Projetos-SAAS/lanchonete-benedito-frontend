@@ -30,7 +30,7 @@ export function OpenTabDialog({ mesa, onClose }: { mesa?: DiningTable; onClose: 
   return <Dialog open onOpenChange={(open) => { if (!open && !action.saving && !attempt) onClose(); }} title={mesa ? `Abrir mesa ${mesa.numero}` : "Abrir comanda individual"} description="O pagamento será realizado em uma etapa posterior.">
     <form className={styles.form} onSubmit={submit}>
       <Field label="Nome do cliente" htmlFor="tab-customer" required={!mesa}><Input id="tab-customer" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required={!mesa} disabled={action.saving || !!attempt} /></Field>
-      {attempt && <p role="status">Envio não confirmado. Tente novamente sem alterar os dados para evitar duplicidade.</p>}
+      {attempt && <p role="status">Envio não confirmado. Tente novamente sem alterar os dados ou sair desta tela, para evitar duplicidade.</p>}
       <ActionError message={action.error} />
       <div className={styles.actions}><Button type="button" variant="secondary" onClick={onClose} disabled={action.saving || !!attempt}>Voltar</Button><Button type="submit" loading={action.saving}>{attempt ? "Repetir envio" : "Abrir comanda"}</Button></div>
     </form>

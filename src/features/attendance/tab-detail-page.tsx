@@ -93,8 +93,9 @@ export function TabDetailPage() {
   if (!validId) return <EmptyState title="Identificação inválida" description="Volte à listagem de comandas." action={<Button asChild><Link href="/admin/comandas">Comandas</Link></Button>} />;
   return <div className={styles.workspace}>
     <PageHeader eyebrow="Atendimento" title={`Comanda #${id}`} description="Consulte o consumo e registre novos lançamentos." actions={<Button asChild variant="secondary"><Link href="/admin/comandas">Voltar às comandas</Link></Button>} />
-    <QueryPanel pending={query.isPending} failed={query.isError} retry={() => void query.refetch()}>
+    <QueryPanel pending={query.isPending} failed={query.isError && !tab} retry={() => void query.refetch()}>
       {tab && <>
+        {query.isError && <p className={styles.notice} role="alert">Não foi possível atualizar a comanda. Confira a conexão antes de iniciar outra operação.</p>}
         <Card className={styles.stack}>
           <div className={styles.line}><div><StateTag state={tab.status} /><h2>{tab.mesa_numero ? `Mesa ${tab.mesa_numero}` : "Comanda individual"}</h2><p>{tab.cliente_nome || "Sem identificação nominal"}</p><small>Aberta em {formatDateTime(tab.aberto_em)}</small></div><div><p>Consumo acumulado</p><strong className={styles.total}>{formatCurrency(tab.total)}</strong></div></div>
           <div className={styles.actions}>
