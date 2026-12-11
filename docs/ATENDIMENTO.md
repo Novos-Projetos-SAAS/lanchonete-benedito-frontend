@@ -23,3 +23,7 @@ Executar npm ci, npm run lint, npm run typecheck, npm test e npm run build. Vali
 - Cancelamento não permite pedidos servidos; requer confirmação de ciência da cozinha se houve preparo ou impressão. Impressões ativas bloqueiam cancelamento até resolução.
 - Impressão automática usa configuração existente do backend; reimpressão manual de consumo local e extrato financeiro ainda não disponíveis. Fechamento/pagamento seguem pendentes.
 - Não há homologação visual, do dispositivo físico ou de integração; validar antes de produção.
+
+## Etapa financeira
+
+Na comanda, seção Conta e recebimentos: consultar extrato, solicitar conta, reabrir antes de receber (justificativa), registrar fechamento integral com múltiplas formas e troco em dinheiro. Divisão em até 20 partes distribui centavos restantes. Ação exige comandas.fechar; extrato exige comandas.listar. O operador confirma recebimento externo, não há transação de cartão/Pix iniciada pelo sistema. Retentativa conserva chave e dados enquanto o diálogo permanece aberto; a API bloqueia outra tentativa após o fechamento permanentemente. Em resultado incerto, conferir extrato antes de cobrar novamente. Comprovante e extrato não fiscais permitem impressão pelo navegador; integração térmica automática fica pendente. Sem pagamentos parciais persistidos, estorno, caixa ou integração InfinitePay para comandas nesta fase. Testes escritos e build/integração a homologar.

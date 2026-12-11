@@ -24,3 +24,5 @@
 .productGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: .6rem; }
 .productButton { display: grid; gap: .3rem; text-align: left; min-width: 0; }
 @media (max-width: 740px) { .split { grid-template-columns: minmax(0, 1fr); } .toolbar > :first-child { width: 100%; } }
+
+.statement { white-space: pre-wrap; overflow-wrap: anywhere; font: .85rem/1.6 monospace; padding: 1rem; border: 1px solid var(--border); border-radius: .5rem; max-height: 50vh; overflow: auto; }

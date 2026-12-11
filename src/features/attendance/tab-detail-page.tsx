@@ -12,6 +12,7 @@ import { attendanceService } from "@/services/attendance-service";
 import type { ConsumptionTab, TabOrder } from "@/types/attendance";
 import { ActionError, AttendancePager, QueryPanel, StateTag, useAttendanceAction } from "./attendance-shared";
 import { TabLaunch } from "./tab-launch";
+import { TabFinancial } from "./tab-financial";
 import styles from "./attendance.module.css";
 import { localOrderLabel } from "./kitchen-rules";
 import { AttendanceConnection } from "./attendance-connection";
@@ -109,7 +110,7 @@ export function TabDetailPage() {
             {tab.status === "ABERTA" && hasPermission("comandas.cancelar") && Number(tab.total) === 0 && <Button variant="danger" onClick={() => setCancel({ tab })}>Cancelar comanda</Button>}
           </div>
           {tab.motivo_cancelamento && <p>{tab.motivo_cancelamento}</p>}
-          <p className={styles.notice}>Impressão por lançamento conforme configuração da loja. Recebimento e fechamento financeiro ainda não estão disponíveis.</p>
+          <p className={styles.notice}>Impressão por lançamento conforme configuração da loja. Recebimentos presenciais são registrados no fechamento.</p>
         </Card>
         <div className={styles.split}>
           <Card className={styles.stack}>
@@ -125,6 +126,7 @@ export function TabDetailPage() {
           </Card>
           {hasPermission("comandas.lancar") && <TabLaunch key={tab.id} tab={tab} />}
         </div>
+        <TabFinancial tab={tab} />
         <TabHistoryPanel id={id} />
       </>}
     </QueryPanel>

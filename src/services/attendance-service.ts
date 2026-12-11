@@ -1,6 +1,6 @@
 import { apiRequest } from "@/lib/api-client";
 import type { PaginatedData } from "@/types/api";
-import type { ConsumptionTab, DiningTable, KitchenOrder, KitchenStatus, NextKitchenStatus, LaunchTabInput, LaunchTabResult, OpenTabInput, TableInput, TableState, TabHistory, TabOrder, TabOrderDetail, TabStatus } from "@/types/attendance";
+import type { LocalPaymentMethod, TabCloseInput, TabPaymentReceipt, TabStatement, ConsumptionTab, DiningTable, KitchenOrder, KitchenStatus, NextKitchenStatus, LaunchTabInput, LaunchTabResult, OpenTabInput, TableInput, TableState, TabHistory, TabOrder, TabOrderDetail, TabStatus } from "@/types/attendance";
 
 const root = "/admin";
 const tabPath = (id: string) => `${root}/comandas/${encodeURIComponent(id)}`;
@@ -13,6 +13,11 @@ const query = (page: number, filter?: [string, string]) => {
 const post = <T>(path: string, body: unknown) => apiRequest<T>(path, { method: "POST", body, csrf: true });
 
 export const attendanceService = {
+  paymentMethods: () => apiRequest<LocalPaymentMethod[]>(`${root}/comandas-metodos-pagamento`),
+  statement: (id: string) => apiRequest<TabStatement>(`${tabPath(id)}/extrato`),
+  requestBill: (id: string, versao: number) => post<ConsumptionTab>(`${tabPath(id)}/solicitar-pagamento`, { versao }),
+  reopen: (id: string, body: { versao: number; motivo: string }) => post<ConsumptionTab>(`${tabPath(id)}/reabrir`, body),
+  close: (id: string, body: TabCloseInput) => post<TabPaymentReceipt>(`${tabPath(id)}/fechar`, body),
   tables: (page = 1, state?: TableState | "") => apiRequest<PaginatedData<DiningTable>>(`${root}/mesas${query(page, ["situacao", state ?? ""])}`),
   createTable: (body: TableInput) => post<DiningTable>(`${root}/mesas`, body),
   updateTable: (id: string, body: Partial<TableInput>) => apiRequest<DiningTable>(`${root}/mesas/${encodeURIComponent(id)}`, { method: "PATCH", body, csrf: true }),

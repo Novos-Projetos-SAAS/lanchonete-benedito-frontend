@@ -63,3 +63,17 @@ export interface OpenTabInput { chave: string; mesa_id: BigIntId | null; cliente
 export interface LaunchTabInput { chave: string; versao: number; itens: OrderItemInput[]; observacoes?: string | null }
 export interface TableInput { numero: string; nome: string | null; ativo?: boolean }
 export interface LaunchTabResult { pedido_id: BigIntId; comanda_id: BigIntId; total_pedido: Money; total_comanda: Money; versao: number; idempotent_replay?: boolean }
+
+export interface LocalPaymentMethod { id: BigIntId; codigo: "PIX" | "DINHEIRO" | "CREDITO" | "DEBITO"; nome: string }
+export interface TabPaymentInput { metodo_pagamento_id: BigIntId; valor: Money; valor_entregue?: Money }
+export interface TabCloseInput { chave: string; versao: number; pagamentos: TabPaymentInput[] }
+export interface TabPaymentReceipt {
+  comanda_id: BigIntId; usuario_id: BigIntId; total: Money; mesa_numero_snapshot: string | null; recebido_em: string;
+  pagamentos: Array<TabPaymentInput & { id: BigIntId; metodo_codigo_snapshot: string; metodo_nome_snapshot: string; valor_entregue: Money; troco: Money }>;
+  idempotent_replay?: boolean;
+}
+export interface TabStatement {
+  comanda: ConsumptionTab;
+  pedidos: Array<Pick<TabOrderDetail, "id" | "status" | "total" | "criado_em" | "itens">>;
+  fechamento: TabPaymentReceipt | null;
+}
