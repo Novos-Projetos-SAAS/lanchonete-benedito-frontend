@@ -12,7 +12,6 @@ export default async function OpenGraphImage() {
   const mark = await readFile(join(process.cwd(), "public", STORE_MARK));
   return new ImageResponse(
     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 48, height: "100%", width: "100%", background: "#080812", color: "#fffaf3", fontFamily: "sans-serif", borderBottom: "12px solid #eeb83f" }}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse renders raw images. */}
       <img src={`data:image/png;base64,${mark.toString("base64")}`} width={220} height={220} alt="" />
       <div style={{ display: "flex", flexDirection: "column" }}>
         <div style={{ display: "flex", fontSize: 88, fontWeight: 900 }}>{STORE_NAME}</div>
