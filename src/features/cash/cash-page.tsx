@@ -122,25 +122,30 @@ function PeriodReport() {
   const [period, setPeriod] = useState<{ from: string; to: string } | null>(null);
   const report = useQuery({ queryKey: ["attendance", "cash", "report", period], queryFn: () => cashService.report(period!.from, period!.to), enabled: !!period });
   const rows = report.data ?? [];
+  const canExport = !!period && period.from === from && period.to === to && report.isSuccess && !report.isFetching;
+  const validPeriod = !!from && !!to && from <= to && (Date.parse(to) - Date.parse(from)) / 86400000 <= 365;
   const totals = reportTotals(rows);
   const reportCards: Array<[string, bigint]> = [["Recebimentos", totals.recebimentos], ["Estornos", totals.estornos], ["Líquido", totals.liquido], ["Líquido sem caixa", totals.semCaixa]];
   function download() {
-    if (!period || !report.data) return;
+    if (!period || !canExport) return;
     const url = URL.createObjectURL(new Blob(["\ufeff", cashCsv(rows)], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a"); link.href = url; link.download = `recebimentos-${period.from}-${period.to}.csv`; link.click(); URL.revokeObjectURL(url);
+    const link = document.createElement("a"); link.href = url; link.download = `recebimentos-${period.from}-${period.to}.csv`; document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return <Card className={styles.stack}>
     <h2>Relatório de recebimentos por período</h2>
     <p className="muted">Inclui eventos registrados após a ativação do módulo, inclusive sem caixa aberto. Não é extrato bancário nem histórico retroativo.</p>
-    <form className={styles.toolbar} onSubmit={(event) => { event.preventDefault(); if (from && to && from <= to) setPeriod({ from, to }); }}>
+    <form className={styles.toolbar} onSubmit={(event) => { event.preventDefault(); if (!validPeriod) return; if (period?.from === from && period.to === to) void report.refetch(); else setPeriod({ from, to }); }}>
       <Field label="Data inicial" htmlFor="cash-from"><Input id="cash-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} required /></Field>
       <Field label="Data final" htmlFor="cash-to"><Input id="cash-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} required /></Field>
-      <Button type="submit" disabled={!from || !to || from > to}>Consultar</Button>
+      <Button type="submit" loading={report.isFetching} disabled={!validPeriod}>Consultar</Button>
+      <Button type="button" variant="secondary" onClick={download} disabled={!canExport}>Exportar CSV</Button>
     </form>
-    {period && <QueryPanel pending={report.isPending} failed={report.isError} retry={() => void report.refetch()}>
+    {!validPeriod && <p className={styles.error}>Informe um período válido de até 366 dias.</p>}
+    {!canExport && <p className="muted">Consulte o período para habilitar a exportação CSV.</p>}
+    {period && report.isError && <div role="alert" className={styles.notice}><strong>Não foi possível consultar o relatório.</strong><p>{report.error instanceof ApiError ? `${report.error.code} · HTTP ${report.error.status}${report.error.requestId ? ` · Referência: ${report.error.requestId}` : ""}` : "Erro inesperado. Tente novamente."}</p><Button variant="secondary" onClick={() => void report.refetch()}>Tentar novamente</Button></div>}
+    {period && !report.isError && <QueryPanel pending={report.isPending} failed={false} retry={() => void report.refetch()}>
       <p>{period.from} a {period.to} · Horário de São Paulo</p>
       <div className={styles.grid}>{reportCards.map(([label, value]) => <Card key={label} className={styles.metric}><small>{label}</small><p className={styles.total}>{money(decimal(value))}</p></Card>)}</div>
-      <Button variant="secondary" onClick={download} disabled={!report.data || report.isFetching}>Exportar CSV</Button>
       {!rows.length && <p>Nenhum evento registrado no período.</p>}
       <div className={styles.stack}>{rows.map((row) => <div className={styles.line} key={`${row.dia}/${groupKey(row)}/${row.vinculado}`}><div>{row.dia} · {labels[row.tipo]} · {origins[row.origem]}<p>{row.metodo} · {row.vinculado ? "Em caixa" : "Sem caixa"} · {row.quantidade} registros</p></div><strong>{money(row.valor)}</strong></div>)}</div>
     </QueryPanel>}
