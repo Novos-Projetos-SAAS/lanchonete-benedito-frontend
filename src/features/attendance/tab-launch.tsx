@@ -12,6 +12,8 @@ import type { ConsumptionTab, LaunchTabInput } from "@/types/attendance";
 import { buildConsumptionItem, consumptionCategories, isMenuAdditionalAvailable, orderItems, type ConsumptionDraft } from "./attendance-rules";
 import { ActionError, definitiveRejection, QueryPanel, useAttendanceAction } from "./attendance-shared";
 import styles from "./attendance-styles";
+import { useAuth } from "@/features/auth/auth-provider";
+import { attemptScope, readAttempt, saveAttempt, clearAttempt, launchAttempt } from "./operation-attempt";
 
 export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
   const action = useAttendanceAction();
@@ -24,7 +26,9 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
   const [notes, setNotes] = useState("");
   const [orderNotes, setOrderNotes] = useState("");
   const [items, setItems] = useState<ConsumptionDraft[]>([]);
-  const [attempt, setAttempt] = useState<LaunchTabInput | null>(null);
+  const { user } = useAuth();
+  const scope = attemptScope(user?.id, "launch", tab.id);
+  const [attempt, setAttempt] = useState<LaunchTabInput | null>(() => readAttempt(scope, launchAttempt));
   const [confirmed, setConfirmed] = useState("");
   const products = consumptionCategories(menu.data ?? []).flatMap(category => category.produtos);
   const categories = consumptionCategories(menu.data ?? [], search);
@@ -46,13 +50,14 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
   }
   function launch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!items.length || action.saving || (!attempt && tab.status !== "ABERTA")) return;
+    if (action.saving || (!attempt && (!items.length || tab.status !== "ABERTA"))) return;
     const body = attempt ?? { chave: crypto.randomUUID(), versao: tab.versao, itens: orderItems(items), observacoes: orderNotes.trim() || null };
+    if (!saveAttempt(scope, body)) { action.setError("Não foi possível preservar a tentativa neste navegador. Confira os pedidos antes de continuar."); return; }
     setAttempt(body);
     void action.run(() => attendanceService.launch(tab.id, body), (result) => {
-      setAttempt(null); setItems([]); setOrderNotes(""); choose("");
+      clearAttempt(scope, body.chave); setAttempt(null); setItems([]); setOrderNotes(""); choose("");
       setConfirmed(`Pedido #${result.pedido_id} registrado. Valor confirmado: ${formatCurrency(result.total_pedido)}.`);
-    }, (cause) => { if (definitiveRejection(cause)) setAttempt(null); });
+    }, (cause) => { if (definitiveRejection(cause)) { clearAttempt(scope, body.chave); setAttempt(null); } });
   }
   return <Card className={styles.stack}>
     <h2>Lançar consumo</h2>
@@ -88,10 +93,10 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
       </div>)}
       <Field label="Observações do pedido" htmlFor="attendance-order-notes"><Textarea id="attendance-order-notes" maxLength={500} value={orderNotes} onChange={(e) => setOrderNotes(e.target.value)} disabled={locked} /></Field>
       <strong className={styles.total}>Estimativa: {formatCurrency(centsToMoney(items.reduce((sum, item) => sum + item.unitCents * item.quantidade, 0)))}</strong>
-      {attempt && <p role="status">Envio não confirmado. Reenvie a mesma tentativa, sem modificar os itens ou sair desta tela.</p>}
+      {attempt && <p role="status">Envio não confirmado ({attempt.itens.length} itens). Confira os pedidos existentes. Reenvie apenas esta mesma tentativa, inclusive após recarregar a página.</p>}
       {confirmed && <p role="status">{confirmed}</p>}
       <ActionError message={action.error} />
-      <Button type="submit" disabled={!items.length || (!attempt && tab.status !== "ABERTA")} loading={action.saving}>{attempt ? "Repetir lançamento" : "Registrar lançamento"}</Button>
+      <Button type="submit" disabled={!attempt && (!items.length || tab.status !== "ABERTA")} loading={action.saving}>{attempt ? "Repetir lançamento" : "Registrar lançamento"}</Button>
     </form>
   </Card>;
 }

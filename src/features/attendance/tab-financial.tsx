@@ -13,6 +13,7 @@ import { ActionError, definitiveRejection, QueryPanel, useAttendanceAction } fro
 import { checkPayments, splitAmounts, type PaymentDraft } from "./payment-rules";
 import { localOrderLabel } from "./kitchen-rules";
 import styles from "./attendance-styles";
+import { attemptScope, readAttempt, saveAttempt, clearAttempt, closeAttempt, refundAttempt } from "./operation-attempt";
 import { ThermalDownload } from "@/components/shared/thermal-download";
 
 const currency = (cents: number) => formatCurrency(centsToMoney(cents));
@@ -48,19 +49,23 @@ function statementText(data: TabStatement) {
 
 function RefundDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () => void }) {
   const action = useAttendanceAction();
-  const [reason, setReason] = useState("");
-  const [confirmed, setConfirmed] = useState(false);
-  const attempt = useRef<{ chave: string; versao: number; motivo: string; devolucao_confirmada: true } | null>(null);
-  const [uncertain, setUncertain] = useState(false);
+  const { user } = useAuth();
+  const scope = attemptScope(user?.id, "refund", tab.id);
+  const [restored] = useState(() => readAttempt(scope, refundAttempt));
+  const [reason, setReason] = useState(restored?.motivo ?? "");
+  const [confirmed, setConfirmed] = useState(!!restored);
+  const attempt = useRef(restored);
+  const [uncertain, setUncertain] = useState(!!restored);
   const query = useQuery({ queryKey: ["attendance", "statement", tab.id], queryFn: () => attendanceService.statement(tab.id), staleTime: 0 });
   const receipt = query.data?.fechamento;
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (action.saving || !receipt || receipt.estorno || (!attempt.current && (!confirmed || !reason.trim() || query.isFetching || query.isError))) return;
     const body = attempt.current ?? { chave: crypto.randomUUID(), versao: tab.versao, motivo: reason.trim(), devolucao_confirmada: true as const };
+    if (!saveAttempt(scope, body)) { action.setError("Não foi possível preservar a tentativa neste navegador. Confira o extrato antes de continuar."); return; }
     attempt.current = body;
     setUncertain(true);
-    void action.run(() => attendanceService.refund(tab.id, body), onClose, cause => { if (definitiveRejection(cause)) { attempt.current = null; setUncertain(false); setConfirmed(false); } });
+    void action.run(() => attendanceService.refund(tab.id, body), () => { clearAttempt(scope, body.chave); onClose(); }, cause => { if (definitiveRejection(cause)) { clearAttempt(scope, body.chave); attempt.current = null; setUncertain(false); setConfirmed(false); } });
   }
   return <Dialog open title={`Registrar estorno #${tab.id}`} onOpenChange={open => { if (!open && !action.saving) onClose(); }} description="Estorno integral, nas formas originais. Não executa devolução bancária ou de cartão; registre somente após realizar e conferir a devolução.">
     <QueryPanel pending={query.isPending} failed={query.isError} retry={() => void query.refetch()}>
@@ -108,10 +113,12 @@ function StatementDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () =>
 
 function CloseDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () => void }) {
   const total = moneyToCents(tab.total);
-  const [rows, setRows] = useState<PaymentDraft[]>(() => [draft(tab.total)]);
+  const { user } = useAuth();
+  const scope = attemptScope(user?.id, "close", tab.id);
+  const [attempt, setAttempt] = useState<TabCloseInput | null>(() => readAttempt(scope, closeAttempt));
+  const [rows, setRows] = useState<PaymentDraft[]>(() => attempt ? attempt.pagamentos.map((payment, index) => ({ key: String(index), method: payment.metodo_pagamento_id, amount: payment.valor, tendered: payment.valor_entregue ?? "" })) : [draft(tab.total)]);
   const [people, setPeople] = useState(2);
-  const [confirmed, setConfirmed] = useState(false);
-  const [attempt, setAttempt] = useState<TabCloseInput | null>(null);
+  const [confirmed, setConfirmed] = useState(!!attempt);
   const methods = useQuery({ queryKey: ["attendance", "payment-methods"], queryFn: attendanceService.paymentMethods });
   const action = useAttendanceAction();
   const result = checkPayments(total, rows, methods.data ?? []);
@@ -124,10 +131,11 @@ function CloseDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () => voi
     event.preventDefault();
     if (action.saving || (!attempt && (!result.valid || !confirmed || methods.isError || methods.isFetching))) return;
     const input = attempt ?? { chave: crypto.randomUUID(), versao: tab.versao, pagamentos: result.payments };
+    if (!saveAttempt(scope, input)) { action.setError("Não foi possível preservar a tentativa neste navegador. Confira o extrato antes de continuar."); return; }
     setAttempt(input);
-    void action.run(() => attendanceService.close(tab.id, input), onClose, (cause) => {
+    void action.run(() => attendanceService.close(tab.id, input), () => { clearAttempt(scope, input.chave); onClose(); }, (cause) => {
       // Um conflito pode indicar fechamento por outro operador: conferir extrato antes de nova cobrança.
-      if (definitiveRejection(cause)) { setAttempt(null); setConfirmed(false); }
+      if (definitiveRejection(cause)) { clearAttempt(scope, input.chave); setAttempt(null); setConfirmed(false); }
     });
   }
   return <Dialog open onOpenChange={(open) => { if (!open && !action.saving) onClose(); }} title={`Receber comanda #${tab.id}`} description="Registre apenas valores que já recebeu e conferiu. Esta operação não inicia uma cobrança Pix ou cartão.">

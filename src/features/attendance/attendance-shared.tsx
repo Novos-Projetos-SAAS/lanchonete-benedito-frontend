@@ -54,7 +54,7 @@ export function useAttendanceAction() {
 }
 
 export function definitiveRejection(cause: unknown) {
-  return cause instanceof ApiError && [400, 401, 403, 404, 409, 422].includes(cause.status);
+  return cause instanceof ApiError && [400, 404, 409, 422].includes(cause.status);
 }
 
 export function ActionError({ message }: { message: string }) {

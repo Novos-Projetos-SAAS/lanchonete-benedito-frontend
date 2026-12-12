@@ -15,6 +15,7 @@ import styles from "@/features/attendance/attendance-styles";
 import { CashCsvDownload } from "./cash-csv-download";
 import { PdfDownload } from "@/components/shared/pdf-download";
 import { ThermalDownload } from "@/components/shared/thermal-download";
+import { attemptScope, readAttempt, saveAttempt, clearAttempt, moveAttempt } from "@/features/attendance/operation-attempt";
 
 const money = (v: string | null) => v == null ? "—" : displayMoney(v);
 const labels = { RECEBIMENTO: "Recebimento", ESTORNO: "Estorno", SANGRIA: "Sangria", SUPRIMENTO: "Suprimento" };
@@ -60,12 +61,15 @@ function CashForm({ mode, data, onClose }: { mode: "ABRIR" | "SANGRIA" | "SUPRIM
   const client = useQueryClient();
   const submitting = useRef(false);
   const completed = useRef(false);
-  const attemptRef = useRef<CashOpenInput | CashMoveInput | null>(null);
-  const [amount, setAmount] = useState("");
-  const [reason, setReason] = useState("");
+  const { user } = useAuth();
+  const scope = data && (mode === "SANGRIA" || mode === "SUPRIMENTO") ? attemptScope(user?.id, mode, data.caixa.id) : null;
+  const [restored] = useState(() => readAttempt(scope, moveAttempt));
+  const attemptRef = useRef<CashOpenInput | CashMoveInput | null>(restored);
+  const [amount, setAmount] = useState(restored?.valor ?? "");
+  const [reason, setReason] = useState(restored?.motivo ?? "");
   const [confirmed, setConfirmed] = useState(false);
   const [stale, setStale] = useState(false);
-  const [attempt, setAttempt] = useState<CashOpenInput | CashMoveInput | null>(null);
+  const [attempt, setAttempt] = useState<CashOpenInput | CashMoveInput | null>(restored);
   const parsed = parsePaymentCents(amount);
   const locked = action.saving || !!attempt;
   const expected = data?.resumo.dinheiro_esperado ?? "0.00";
@@ -83,6 +87,7 @@ function CashForm({ mode, data, onClose }: { mode: "ABRIR" | "SANGRIA" | "SUPRIM
     const value = parsed == null ? "" : decimal(BigInt(parsed));
     const handleError = (cause: unknown) => {
       if (definitiveRejection(cause)) {
+        if (attemptRef.current) clearAttempt(scope, attemptRef.current.chave);
         attemptRef.current = null; setAttempt(null);
         // A revisão do modal ficou obsoleta; não reenviar a partir dela.
         if (cause instanceof ApiError && cause.status === 409 && cause.code === "CASH_CONFLICT") {
@@ -94,6 +99,7 @@ function CashForm({ mode, data, onClose }: { mode: "ABRIR" | "SANGRIA" | "SUPRIM
     };
     const success = (result: CashSummary) => {
       completed.current = true;
+      if (attemptRef.current) clearAttempt(scope, attemptRef.current.chave);
       client.setQueryData(["attendance", "cash", "current"], result.caixa.status === "ABERTO" ? result : null);
       onClose();
     };
@@ -105,6 +111,7 @@ function CashForm({ mode, data, onClose }: { mode: "ABRIR" | "SANGRIA" | "SUPRIM
       void action.run(() => cashService.close(data.caixa.id, { versao: data.caixa.versao, revisao_movimentos: data.revisao_movimentos, dinheiro_esperado: expected, dinheiro_contado: value, ...(reason.trim() ? { motivo_diferenca: reason.trim() } : {}) }), success, handleError).finally(unlock);
     } else if (data && (mode === "SANGRIA" || mode === "SUPRIMENTO")) {
       const body = (attemptRef.current as CashMoveInput | null) ?? { chave: crypto.randomUUID(), versao: data.caixa.versao, revisao_movimentos: data.revisao_movimentos, tipo: mode, valor: value, motivo: reason.trim() };
+      if (!saveAttempt(scope, body)) { unlock(); action.setError("Não foi possível preservar a tentativa. Confira os movimentos antes de continuar."); return; }
       attemptRef.current = body; setAttempt(body); void action.run(() => cashService.move(data.caixa.id, body), success, handleError).finally(unlock);
     }
   }
