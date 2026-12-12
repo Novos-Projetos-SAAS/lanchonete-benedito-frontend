@@ -1,6 +1,6 @@
 import { availableBreadOptions, validateProductSelection } from "@/lib/order-rules";
 import { moneyToCents } from "@/lib/money";
-import type { AdditionalOption, OrderItemInput, Product } from "@/types/domain";
+import type { AdditionalOption, OrderItemInput, Product, PublicMenu } from "@/types/domain";
 
 // O endpoint publico ja filtra os adicionais ativos/disponiveis e nao retorna essas flags.
 export function isMenuAdditionalAvailable(item: AdditionalOption) {
@@ -39,4 +39,17 @@ export function buildConsumptionItem(product: Product, breadId: string, extras: 
 
 export function orderItems(drafts: ConsumptionDraft[]): OrderItemInput[] {
   return drafts.map(({ produto_id, tipo_pao_id, quantidade, adicionais, observacoes }) => ({ produto_id, tipo_pao_id, quantidade, adicionais, observacoes }));
+}
+
+const searchKey = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
+
+export function consumptionCategories(menu: PublicMenu, search = "") {
+  const term = searchKey(search);
+  return menu.map(category => ({
+    ...category,
+    produtos: (category.produtos ?? []).filter(product =>
+      product.ativo && product.disponivel_hoje && product.preco_base != null &&
+      (!term || searchKey(product.nome).includes(term) || searchKey(category.nome).includes(term))
+    ),
+  })).filter(category => category.produtos.length > 0);
 }

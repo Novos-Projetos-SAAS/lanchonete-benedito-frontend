@@ -9,7 +9,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { publicService } from "@/services/public-service";
 import { attendanceService } from "@/services/attendance-service";
 import type { ConsumptionTab, LaunchTabInput } from "@/types/attendance";
-import { buildConsumptionItem, isMenuAdditionalAvailable, orderItems, type ConsumptionDraft } from "./attendance-rules";
+import { buildConsumptionItem, consumptionCategories, isMenuAdditionalAvailable, orderItems, type ConsumptionDraft } from "./attendance-rules";
 import { ActionError, definitiveRejection, QueryPanel, useAttendanceAction } from "./attendance-shared";
 import styles from "./attendance-styles";
 
@@ -26,8 +26,8 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
   const [items, setItems] = useState<ConsumptionDraft[]>([]);
   const [attempt, setAttempt] = useState<LaunchTabInput | null>(null);
   const [confirmed, setConfirmed] = useState("");
-  const products = (menu.data ?? []).flatMap((category) => category.produtos ?? []).filter((product) => product.ativo && product.disponivel_hoje && product.preco_base != null);
-  const visible = products.filter((product) => product.nome.toLocaleLowerCase("pt-BR").includes(search.trim().toLocaleLowerCase("pt-BR")));
+  const products = consumptionCategories(menu.data ?? []).flatMap(category => category.produtos);
+  const categories = consumptionCategories(menu.data ?? [], search);
   const selected = products.find((product) => product.id === productId);
   const breads = availableBreadOptions(selected);
   const locked = action.saving || !!attempt || tab.status !== "ABERTA";
@@ -58,9 +58,14 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
     <h2>Lançar consumo</h2>
     <p className="muted">Selecione os produtos. O preço final é calculado pelo servidor; o lançamento entra na fila de cozinha e pode gerar impressão automática conforme a configuração da loja. O pagamento permanece pendente.</p>
     <QueryPanel pending={menu.isPending} failed={menu.isError} retry={() => void menu.refetch()}>
-      <Field label="Buscar produto" htmlFor="attendance-search"><Input id="attendance-search" value={search} onChange={(e) => setSearch(e.target.value)} disabled={locked} /></Field>
-      {!visible.length ? <EmptyState compact title="Nenhum produto disponível" description="Confira o cardápio ou a busca." /> : <div className={styles.productGrid}>
-        {visible.map((product) => <Button key={product.id} type="button" variant="secondary" className={styles.productButton} aria-pressed={productId === product.id} disabled={locked} onClick={() => choose(product.id)}><strong>{product.nome}</strong><span>{formatCurrency(product.preco_base)}</span></Button>)}
+      <Field label="Buscar produto" htmlFor="attendance-search"><Input id="attendance-search" placeholder="Nome do produto ou categoria..." value={search} onChange={(e) => setSearch(e.target.value)} disabled={locked} /></Field>
+      {!categories.length ? <EmptyState compact title="Nenhum produto disponível" description="Confira o cardápio ou a busca." /> : <div className={styles.productList} role="region" aria-label="Produtos por categoria" tabIndex={0}>
+        {categories.map(category => <section key={category.id} className={styles.productCategory} aria-label={category.nome}>
+          <h3 className={styles.productCategoryTitle}>{category.nome}<small>{category.produtos.length}</small></h3>
+          <ul className={styles.productRows}>
+            {category.produtos.map(product => <li key={product.id}><button type="button" className={styles.productRow} aria-pressed={productId === product.id} disabled={locked} onClick={() => choose(product.id)}><strong>{product.nome}</strong><span>{formatCurrency(product.preco_base)}</span></button></li>)}
+          </ul>
+        </section>)}
       </div>}
       {selected && <form className={`${styles.form} ${styles.productEditor}`} onSubmit={add}>
         <h3>Configurar {selected.nome}</h3>
