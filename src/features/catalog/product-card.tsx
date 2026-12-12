@@ -7,7 +7,7 @@ import type { Product } from "@/types/domain";
 
 export function ProductCard({ product, menuReturnPath }: { product: Product; menuReturnPath: string }) {
   const href = buildProductHref(product.id, menuReturnPath);
-  const actionLabel = product.adicionais?.length ? "Ver opções" : "Ver item";
+  const actionLabel = product.tipo === "PIZZA" || product.adicionais?.length ? "Ver opções" : "Ver item";
   return (
     <article className="card product-card">
       <div className="product-card__image">

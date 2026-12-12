@@ -16,8 +16,10 @@ export interface CartItem {
   key: string;
   produtoId: BigIntId;
   nome: string;
+  categoriaNome?: string | null;
   tipo: ProductType;
   precoBase: Money;
+  segundoSabor?: { id: BigIntId; nome: string };
   quantidade: number;
   pao?: { id: BigIntId; nome: string; acrescimo: Money };
   adicionais: CartAdditional[];
@@ -26,7 +28,7 @@ export interface CartItem {
 
 function itemKey(item: Omit<CartItem, "key" | "quantidade">) {
   const additions = [...item.adicionais].sort((a, b) => a.id.localeCompare(b.id)).map((a) => `${a.id}:${a.quantidade}`).join("|");
-  return [item.produtoId, ...(item.pao ? [`pao:${item.pao.id}`] : []), additions, item.observacoes?.trim() || ""].join("::");
+  return [item.produtoId, ...(item.segundoSabor ? [`segundo:${item.segundoSabor.id}`] : []), ...(item.pao ? [`pao:${item.pao.id}`] : []), additions, item.observacoes?.trim() || ""].join("::");
 }
 
 interface CartState {
@@ -50,7 +52,7 @@ export const useCartStore = create<CartState>()(
           const key = itemKey(item);
           const existing = state.items.find((entry) => entry.key === key);
           if (existing) {
-            return { revision: crypto.randomUUID(), items: state.items.map((entry) => entry.key === key ? { ...entry, quantidade: Math.min(50, entry.quantidade + item.quantidade) } : entry) };
+            return { revision: crypto.randomUUID(), items: state.items.map((entry) => entry.key === key ? { ...entry, categoriaNome: item.categoriaNome ?? entry.categoriaNome, quantidade: Math.min(50, entry.quantidade + item.quantidade) } : entry) };
           }
           return { revision: crypto.randomUUID(), items: [...state.items, { ...item, key }] };
         }),

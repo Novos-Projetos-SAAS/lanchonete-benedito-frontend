@@ -47,6 +47,18 @@ describe("AdminShell mobile", () => {
     for (const label of expectedLinks) expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
   });
 
+  it("mostra atendimento somente com permissoes correspondentes", () => {
+    authState.permissions = ["mesas.listar"];
+    const { rerender } = render(<AdminShell><p>Conteúdo</p></AdminShell>);
+    expect(screen.getByRole("link", { name: "Mesas" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Comandas" })).not.toBeInTheDocument();
+    authState.permissions = ["comandas.listar"];
+    routerState.pathname = "/admin/comandas/10";
+    rerender(<AdminShell><p>Conteúdo</p></AdminShell>);
+    expect(screen.getByRole("link", { name: "Comandas" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("link", { name: "Mesas" })).not.toBeInTheDocument();
+  });
+
   it("marca somente Novo pedido na rota de criação e Pedidos no detalhe", () => {
     authState.permissions = ["pedidos.listar", "pedidos.criar"];
     routerState.pathname = "/admin/pedidos/novo";

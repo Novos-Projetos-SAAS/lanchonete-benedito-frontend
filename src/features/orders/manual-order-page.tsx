@@ -1,5 +1,7 @@
 "use client";
 
+import { formatOrderItemLabel } from "@/lib/order-item-label";
+
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -7,6 +9,10 @@ import { Minus, Plus, Save, ShoppingBasket, Trash2 } from "lucide-react";
 import { clearFormFieldError, toFormError, type FormErrorFeedback } from "@/lib/api-errors";
 import { formatCurrency, moneyToCents, centsToMoney } from "@/lib/money";
 import { availableBreadOptions } from "@/lib/order-rules";
+import { emptyPizzaSelection, pizzaBaseCents, pizzaSelectionFor } from "@/lib/pizza-selection";
+import { PizzaChoice } from "@/components/shared/pizza-choice";
+import { deliveryEstimate } from "@/lib/delivery-estimate";
+import { isValidBrazilianMobile, maskBrazilianMobile } from "@/lib/phone-mask";
 import { queryKeys } from "@/lib/query-keys";
 import { adminService } from "@/services/admin-service";
 import { publicService } from "@/services/public-service";
@@ -55,6 +61,7 @@ export function ManualOrderPage() {
   const [productId, setProductId] = useState("");
   const [configOpen, setConfigOpen] = useState(false);
   const [breadId, setBreadId] = useState("");
+  const [pizzaChoice, setPizzaChoice] = useState(emptyPizzaSelection);
   const [additionals, setAdditionals] = useState<Record<string, boolean>>({});
   const [itemQty, setItemQty] = useState(1);
   const [itemNotes, setItemNotes] = useState("");
@@ -92,11 +99,17 @@ export function ManualOrderPage() {
     ? menu.data?.find((category) => category.id === categoryId)?.produtos || []
     : products;
   const selected = products.find((product) => product.id === productId);
+  const categoryOf = (product: Product) => menu.data?.find(category => category.id === product.categoria_id)?.nome;
+  const productLabel = (product: Product, second?: Product) => formatOrderItemLabel({
+    nome: product.nome, segundo_sabor_nome_snapshot: second?.nome, categoria_nome_snapshot: categoryOf(product), tipo_produto_snapshot: product.tipo,
+  });
   const breads = availableBreadOptions(selected);
   const storeStatus = useQuery({
     queryKey: queryKeys.storeStatus,
     queryFn: publicService.status,
-    enabled: delivery === "ENTREGA" && items.length > 0,
+    enabled: checkoutOpen || (delivery === "ENTREGA" && items.length > 0),
+    staleTime: 0,
+    refetchInterval: checkoutOpen ? 30000 : false,
   });
 
   const itemCount = items.reduce((sum, item) => sum + item.quantidade, 0);
@@ -105,11 +118,11 @@ export function ManualOrderPage() {
     0,
   );
   const subtotalKnown = items.every((item) => item.priceKnown);
-  const deliveryFee = delivery === "ENTREGA" ? storeStatus.data?.loja?.taxa_entrega : "0.00";
-  const deliveryKnown = delivery !== "ENTREGA" || (storeStatus.isSuccess && deliveryFee != null);
-  const deliveryCents = moneyToCents(deliveryFee);
-  const totalKnown = subtotalKnown && deliveryKnown;
-  const totalCents = subtotalCents + deliveryCents;
+  const estimate = deliveryEstimate(subtotalCents, delivery, storeStatus.data?.loja?.taxa_entrega, storeStatus.isSuccess && !storeStatus.isFetching);
+  const deliveryKnown = estimate.feeCents != null;
+  const deliveryCents = estimate.feeCents ?? 0;
+  const totalKnown = subtotalKnown && estimate.totalCents != null;
+  const totalCents = estimate.totalCents ?? subtotalCents;
 
   function reportError(message: string, fields: Record<string, string> = {}) {
     setError({ message, fields });
@@ -122,6 +135,7 @@ export function ManualOrderPage() {
   function selectProduct(id: string) {
     setProductId(id);
     setBreadId("");
+    setPizzaChoice(emptyPizzaSelection);
     setAdditionals({});
     setItemQty(1);
     setItemNotes("");
@@ -141,6 +155,11 @@ export function ManualOrderPage() {
 
   function addItem() {
     if (!selected) return;
+    const pizza = pizzaSelectionFor(selected, products, pizzaChoice);
+    if (pizza.error) {
+      reportError(pizza.error, { segundo_sabor_id: pizza.error });
+      return;
+    }
     const bread = breads.find((option) => option.id === breadId);
     if (!bread && (breadId || breads.length)) {
       const message = breadId ? "Este pão ficou indisponível." : "Escolha o pão do item.";
@@ -149,7 +168,7 @@ export function ManualOrderPage() {
       return;
     }
     const extras = (selected.adicionais || []).filter((item) => additionals[item.id]);
-    const unitCents = moneyToCents(selected.preco_base)
+    const unitCents = pizzaBaseCents(selected, pizza.second)
       + moneyToCents(bread?.acrescimo)
       + extras.reduce((sum, item) => sum + moneyToCents(item.preco), 0);
     const priceKnown = selected.preco_base != null && extras.every((item) => item.preco != null);
@@ -159,11 +178,12 @@ export function ManualOrderPage() {
       {
         key: crypto.randomUUID(),
         produto_id: selected.id,
+        ...(pizza.second ? { segundo_sabor_id: pizza.second.id } : {}),
         ...(bread ? { tipo_pao_id: bread.id } : {}),
         quantidade: itemQty,
         adicionais: extras.map((item) => ({ adicional_id: item.id, quantidade: 1 })),
         observacoes: itemNotes || null,
-        nome: selected.nome,
+        nome: productLabel(selected, pizza.second),
         detalhe: [bread?.nome, ...extras.map((item) => item.nome)]
           .filter(Boolean)
           .join(" · ") || "Configuração padrão",
@@ -188,7 +208,7 @@ export function ManualOrderPage() {
 
     const requiredFields = {
       ...(!name.trim() ? { nome: "Informe o nome do cliente." } : {}),
-      ...(!/^\+?[0-9 ()-]{10,20}$/.test(phone) ? { telefone: "Informe um telefone com DDD." } : {}),
+      ...(!isValidBrazilianMobile(phone) ? { telefone: "Informe um celular com DDD (11 dígitos)." } : {}),
       ...(!paymentId ? { metodo_pagamento_id: "Escolha a forma de pagamento." } : {}),
       ...(!items.length ? { itens: "Adicione pelo menos um item." } : {}),
     };
@@ -209,6 +229,11 @@ export function ManualOrderPage() {
       return;
     }
 
+    if (!totalKnown) {
+      reportError("Não foi possível confirmar os preços ou a taxa de entrega. Atualize a consulta antes de confirmar.");
+      setCheckoutOpen(true);
+      return;
+    }
     const body: CreateOrderInput = {
       cliente: { nome: name, telefone: phone },
       tipo_entrega: delivery,
@@ -226,6 +251,7 @@ export function ManualOrderPage() {
       observacoes: notes || null,
       itens: items.map((item) => ({
         produto_id: item.produto_id,
+        ...(item.segundo_sabor_id ? { segundo_sabor_id: item.segundo_sabor_id } : {}),
         ...(item.tipo_pao_id ? { tipo_pao_id: item.tipo_pao_id } : {}),
         quantidade: item.quantidade,
         adicionais: item.adicionais,
@@ -350,7 +376,7 @@ export function ManualOrderPage() {
                 >
                   <AdminProductPhoto product={product} />
                   <span className="catalog-card__info">
-                    <strong className="catalog-card__name">{product.nome}</strong>
+                    <strong className="catalog-card__name">{productLabel(product)}</strong>
                     {product.descricao && <span className="catalog-card__description">{product.descricao}</span>}
                     {product.preco_base != null && <span className="catalog-card__price">{formatCurrency(product.preco_base)}</span>}
                     <span className="catalog-card__edit">Selecionar <Plus aria-hidden /></span>
@@ -381,7 +407,7 @@ export function ManualOrderPage() {
       <Dialog
         open={configOpen && Boolean(selected)}
         onOpenChange={(open) => { if (!open) closeProduct(); }}
-        title={selected ? `Configurar item · ${selected.nome}` : "Configurar item"}
+        title={selected ? `Configurar item · ${productLabel(selected)}` : "Configurar item"}
         description={breads.length ? "Escolha o pão e configure adicionais, quantidade e observações." : "Configure adicionais, quantidade e observações."}
         footer={
           <>
@@ -396,6 +422,8 @@ export function ManualOrderPage() {
           {selected && (
             <>
               <p className="manual-order-config__name">{selected.nome}</p>
+              {selected.tipo === "PIZZA" && <PizzaChoice product={selected} products={products} value={pizzaChoice}
+                onChange={(choice) => { setPizzaChoice(choice); clearError("segundo_sabor_id"); }} error={error?.fields.segundo_sabor_id} />}
               {breads.length > 0 ? (
                 <Field label="Pão" htmlFor="manual-bread" required error={error?.fields.tipo_pao_id}>
                   <Select id="manual-bread" value={breadId} onChange={(event) => {
@@ -463,7 +491,7 @@ export function ManualOrderPage() {
             <Button type="button" variant="ghost" disabled={saving} onClick={() => setCheckoutOpen(false)}>
               Voltar
             </Button>
-            <Button type="submit" form="manual-order-form" disabled={!items.length || saving} loading={saving}>
+            <Button type="submit" form="manual-order-form" disabled={!items.length || saving || !totalKnown} loading={saving}>
               <Save aria-hidden /> Confirmar pedido
             </Button>
           </>
@@ -481,8 +509,8 @@ export function ManualOrderPage() {
                 <Field label="Nome" htmlFor="manual-name" required error={error?.fields.nome}>
                   <Input id="manual-name" autoComplete="name" value={name} onChange={(event) => { setName(event.target.value); clearError("nome"); }} />
                 </Field>
-                <Field label="Telefone" htmlFor="manual-phone" required hint="Informe DDD e número." error={error?.fields.telefone}>
-                  <Input id="manual-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => { setPhone(event.target.value); clearError("telefone"); }} />
+                <Field label="Telefone" htmlFor="manual-phone" required hint="Informe o celular com DDD." error={error?.fields.telefone}>
+                  <Input id="manual-phone" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="(18) 99999-9999" value={phone} onChange={(event) => { setPhone(maskBrazilianMobile(event.target.value)); clearError("telefone"); }} />
                 </Field>
               </div>
             </fieldset>
@@ -529,6 +557,9 @@ export function ManualOrderPage() {
             </Field>
           </section>
           <div className="manual-order-checkout__total">
+            <span>Produtos e adicionais: {subtotalKnown ? currency(subtotalCents) : "A confirmar"}</span>
+            <span>Taxa de entrega: {deliveryKnown ? currency(deliveryCents) : "A confirmar"}</span>
+            {!deliveryKnown && <Button type="button" variant="secondary" loading={storeStatus.isFetching} onClick={() => void storeStatus.refetch()}>Atualizar taxa</Button>}
             <span>Total estimado</span>
             <strong>{totalKnown ? currency(totalCents) : "A confirmar"}</strong>
             <small>Valor definitivo confirmado pelo servidor ao criar o pedido.</small>
