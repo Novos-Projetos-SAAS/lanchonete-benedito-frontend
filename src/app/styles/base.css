@@ -1895,11 +1895,36 @@ h3 {
 
 .permission-list {
     display: grid;
+    gap: 0.8rem;
+}
+
+.permission-search {
+    position: sticky;
+    top: -1.2rem;
+    z-index: 1;
+    display: grid;
     gap: 0.35rem;
+    padding-block: 0.4rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+.permission-group {
+    min-width: 0;
+    margin: 0;
+    padding: 0.4rem 0.6rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.permission-group legend {
+    padding-inline: 0.35rem;
+    font-weight: 750;
 }
 
 .permission-list .choice {
     align-items: flex-start;
+    min-height: 2.75rem;
 }
 
 .permission-list small {
