@@ -18,7 +18,8 @@ export interface CashMovement extends Omit<CashGroup, "quantidade"> {
   pedido_subtotal?: string | null; pedido_taxa_entrega?: string | null; pedido_desconto?: string | null;
   id: string; caixa_id: string | null; pedido_id: string | null; comanda_pagamento_id: string | null; usuario_id: string | null; motivo: string | null; criado_em: string;
 }
-export interface CashReportRow extends CashGroup { dia: string; vinculado: boolean }
+export interface CashReportRow extends CashGroup { dia: string; vinculado: boolean; usuario_id?: string | null; usuario_nome?: string | null; produtos?: string; taxa_entrega?: string; descontos?: string; sem_composicao?: string }
+export interface CashConsolidatedReport { movimentos: CashReportRow[]; fechamentos: CashShift[] }
 export type CashOpenInput = { chave: string; saldo_inicial: string };
 export type CashMoveInput = { chave: string; versao: number; revisao_movimentos: number; tipo: "SANGRIA" | "SUPRIMENTO"; valor: string; motivo: string };
 export type CashCloseInput = { versao: number; revisao_movimentos: number; dinheiro_esperado: string; dinheiro_contado: string; motivo_diferenca?: string };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashCsv, decimal, paymentTotals, reportTotals, signedCents } from "./cash-rules";
+import { cashCsv, compositionTotals, decimal, paymentTotals, reportTotals, signedCents, summarizePeriod } from "./cash-rules";
 import type { CashReportRow } from "@/types/cash";
 const base: CashReportRow = { dia: "2026-12-11", tipo: "RECEBIMENTO", origem: "COMANDA", metodo: "DINHEIRO", vinculado: true, quantidade: "1", valor: "10.01" };
 describe("relatório de caixa", () => {
@@ -28,4 +28,17 @@ it("consolida formas de pagamento sem contar sangrias, suprimentos ou estornos c
     ["Cartão de crédito", "15.00", "0.00", "15.00"], ["Cartão de débito", "5.00", "0.00", "5.00"], ["Outras formas", "3.00", "0.00", "3.00"],
   ]);
   expect(result.reduce((sum, row) => sum + row.net, BigInt(0))).toBe(reportTotals(rows).liquido);
+});
+
+it("concilia composição líquida e agrupa operador e dia sem duplicar vendas", () => {
+  const rows: CashReportRow[] = [
+    { ...base, usuario_id: "1", usuario_nome: "QA", valor: "22.00", produtos: "20.00", taxa_entrega: "2.00", descontos: "0.00", sem_composicao: "0.00" },
+    { ...base, usuario_id: "1", usuario_nome: "QA", tipo: "ESTORNO", valor: "22.00", produtos: "20.00", taxa_entrega: "2.00", descontos: "0.00", sem_composicao: "0.00" },
+    { ...base, usuario_id: null, valor: "5.00", produtos: "0.00", taxa_entrega: "0.00", descontos: "0.00", sem_composicao: "5.00" },
+  ];
+  const result = compositionTotals(rows);
+  expect(result).toEqual({ produtos: BigInt(0), taxa: BigInt(0), descontos: BigInt(0), semComposicao: BigInt(500) });
+  expect(summarizePeriod(rows, "operator")).toHaveLength(2);
+  expect(summarizePeriod(rows, "day")[0].liquido).toBe(BigInt(500));
+  expect(cashCsv(rows)).toContain("Taxa de entrega");
 });
