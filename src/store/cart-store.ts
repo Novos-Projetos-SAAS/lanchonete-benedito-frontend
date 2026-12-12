@@ -16,6 +16,7 @@ export interface CartItem {
   key: string;
   produtoId: BigIntId;
   nome: string;
+  categoriaNome?: string | null;
   tipo: ProductType;
   precoBase: Money;
   quantidade: number;
@@ -50,7 +51,7 @@ export const useCartStore = create<CartState>()(
           const key = itemKey(item);
           const existing = state.items.find((entry) => entry.key === key);
           if (existing) {
-            return { revision: crypto.randomUUID(), items: state.items.map((entry) => entry.key === key ? { ...entry, quantidade: Math.min(50, entry.quantidade + item.quantidade) } : entry) };
+            return { revision: crypto.randomUUID(), items: state.items.map((entry) => entry.key === key ? { ...entry, categoriaNome: item.categoriaNome ?? entry.categoriaNome, quantidade: Math.min(50, entry.quantidade + item.quantidade) } : entry) };
           }
           return { revision: crypto.randomUUID(), items: [...state.items, { ...item, key }] };
         }),

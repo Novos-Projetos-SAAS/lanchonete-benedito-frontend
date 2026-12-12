@@ -52,7 +52,7 @@ export function ProductCustomizer() {
   if (product.isLoading) return <main className="container section" id="conteudo-principal"><Skeleton className="skeleton--title" /><div className="product-detail"><Skeleton className="skeleton--hero" /><Skeleton className="skeleton--hero" /></div></main>;
   if (product.isError || !product.data) return <main className="container centered-page" id="conteudo-principal"><ErrorState title="Produto indisponível" description="Esse item pode ter sido pausado ou o servidor não respondeu." action={<Button asChild><Link href="/"><ArrowLeft aria-hidden /> Voltar ao cardápio</Link></Button>} /></main>;
   const data = product.data;
-  const label = formatOrderItemLabel({ nome: data.nome, tipo_produto_snapshot: data.tipo });
+  const label = formatOrderItemLabel({ nome: data.nome, categoria_nome_snapshot: data.categoria_nome, tipo_produto_snapshot: data.tipo });
 
   function addToCart() {
     if (addingRef.current) return;
@@ -68,6 +68,7 @@ export function ProductCustomizer() {
     addItem({
       produtoId: data.id,
       nome: data.nome,
+      categoriaNome: data.categoria_nome,
       tipo: data.tipo,
       precoBase: data.preco_base || "0.00",
       quantidade: quantity,

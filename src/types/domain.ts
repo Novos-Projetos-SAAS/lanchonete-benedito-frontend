@@ -102,6 +102,7 @@ export interface BreadOption {
 export interface Product {
     id: BigIntId;
     categoria_id: BigIntId;
+    categoria_nome?: string | null;
     nome: string;
     descricao?: string | null;
     tipo: ProductType;
