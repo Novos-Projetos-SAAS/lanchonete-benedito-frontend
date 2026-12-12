@@ -5,7 +5,7 @@
   "total": 45,
   "prontas": 39,
   "pendentes": 6,
-  "observacao": "39 URLs de imagem preparadas para produção; 10 bebidas desta atualização dependem da publicação do frontend e da aplicação da seed 007. Seis itens permanecem pendentes.",
+  "observacao": "39 URLs publicadas; as 10 bebidas desta atualização responderam HTTP 200, image/webp e tamanho esperado em 12/12/2026. A API pública retorna 39 produtos com imagem e 6 pendentes.",
   "produtos": [
     {
       "categoria": "lanches",
