@@ -8,6 +8,7 @@ import { clearFormFieldError, toFormError, type FormErrorFeedback } from "@/lib/
 import { formatCurrency, moneyToCents, centsToMoney } from "@/lib/money";
 import { availableBreadOptions } from "@/lib/order-rules";
 import { deliveryEstimate } from "@/lib/delivery-estimate";
+import { isValidBrazilianMobile, maskBrazilianMobile } from "@/lib/phone-mask";
 import { queryKeys } from "@/lib/query-keys";
 import { adminService } from "@/services/admin-service";
 import { publicService } from "@/services/public-service";
@@ -191,7 +192,7 @@ export function ManualOrderPage() {
 
     const requiredFields = {
       ...(!name.trim() ? { nome: "Informe o nome do cliente." } : {}),
-      ...(!/^\+?[0-9 ()-]{10,20}$/.test(phone) ? { telefone: "Informe um telefone com DDD." } : {}),
+      ...(!isValidBrazilianMobile(phone) ? { telefone: "Informe um celular com DDD (11 dígitos)." } : {}),
       ...(!paymentId ? { metodo_pagamento_id: "Escolha a forma de pagamento." } : {}),
       ...(!items.length ? { itens: "Adicione pelo menos um item." } : {}),
     };
@@ -489,8 +490,8 @@ export function ManualOrderPage() {
                 <Field label="Nome" htmlFor="manual-name" required error={error?.fields.nome}>
                   <Input id="manual-name" autoComplete="name" value={name} onChange={(event) => { setName(event.target.value); clearError("nome"); }} />
                 </Field>
-                <Field label="Telefone" htmlFor="manual-phone" required hint="Informe DDD e número." error={error?.fields.telefone}>
-                  <Input id="manual-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => { setPhone(event.target.value); clearError("telefone"); }} />
+                <Field label="Telefone" htmlFor="manual-phone" required hint="Informe o celular com DDD." error={error?.fields.telefone}>
+                  <Input id="manual-phone" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="(18) 99999-9999" value={phone} onChange={(event) => { setPhone(maskBrazilianMobile(event.target.value)); clearError("telefone"); }} />
                 </Field>
               </div>
             </fieldset>
