@@ -1,6 +1,7 @@
 export interface CashShift {
   id: string; status: "ABERTO" | "FECHADO"; versao: number;
   aberto_por: string; fechado_por: string | null; aberto_em: string; fechado_em: string | null;
+  aberto_por_nome?: string | null; fechado_por_nome?: string | null;
   saldo_inicial: string; dinheiro_esperado: string | null; dinheiro_contado: string | null; diferenca: string | null; motivo_diferenca: string | null;
 }
 export interface CashGroup {
@@ -13,6 +14,7 @@ export interface CashSummary {
   resumo: { dinheiro_esperado: string; recebimentos: string; estornos: string; sangrias: string; suprimentos: string; liquido: string };
 }
 export interface CashMovement extends Omit<CashGroup, "quantidade"> {
+  usuario_nome?: string | null;
   id: string; caixa_id: string | null; pedido_id: string | null; comanda_pagamento_id: string | null; usuario_id: string | null; motivo: string | null; criado_em: string;
 }
 export interface CashReportRow extends CashGroup { dia: string; vinculado: boolean }

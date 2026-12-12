@@ -7,7 +7,7 @@ import { apiErrorMessage } from "@/lib/api-errors";
 import { ApiError } from "@/lib/api-client";
 import type { Pagination } from "@/types/domain";
 import type { TableState, TabStatus } from "@/types/attendance";
-import styles from "./attendance.module.css";
+import styles from "./attendance-styles";
 
 export const tableLabels: Record<TableState, string> = { LIVRE: "Livre", OCUPADA: "Ocupada", FECHANDO: "Fechando", INATIVA: "Inativa" };
 export const tabLabels: Record<TabStatus, string> = { ABERTA: "Aberta", AGUARDANDO_PAGAMENTO: "Aguardando pagamento", PAGA: "Paga", CANCELADA: "Cancelada" };

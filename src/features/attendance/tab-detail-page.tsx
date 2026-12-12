@@ -13,7 +13,7 @@ import type { ConsumptionTab, TabOrder } from "@/types/attendance";
 import { ActionError, AttendancePager, QueryPanel, StateTag, useAttendanceAction } from "./attendance-shared";
 import { TabLaunch } from "./tab-launch";
 import { TabFinancial } from "./tab-financial";
-import styles from "./attendance.module.css";
+import styles from "./attendance-styles";
 import { localOrderLabel } from "./kitchen-rules";
 import { AttendanceConnection } from "./attendance-connection";
 
@@ -50,7 +50,7 @@ function CancelDialog({ tab, order, onClose }: { tab: ConsumptionTab; order?: Ta
   return <Dialog open onOpenChange={(open) => { if (!open && !action.saving) onClose(); }} title={order ? `Cancelar pedido #${order.id}` : `Cancelar comanda #${tab.id}`} description="A operação será registrada no histórico. O servidor verifica se o cancelamento é permitido.">
     <form className={styles.form} onSubmit={submit}>
       <Field label="Justificativa" htmlFor="attendance-cancel-reason" required><Input id="attendance-cancel-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} required disabled={action.saving} /></Field>
-      {order && <label><input type="checkbox" checked={kitchenAware} onChange={(event) => setKitchenAware(event.target.checked)} disabled={action.saving} /> Confirmo que avisei a cozinha e interrompi a produção, se iniciada ou impressa.</label>}
+      {order && <label className={styles.checkbox}><input type="checkbox" checked={kitchenAware} onChange={(event) => setKitchenAware(event.target.checked)} disabled={action.saving} /> Confirmo que avisei a cozinha e interrompi a produção, se iniciada ou impressa.</label>}
       <ActionError message={action.error} />
       <Button type="submit" variant="danger" loading={action.saving} disabled={!reason.trim() || (!!order && order.status !== "PENDENTE" && !kitchenAware)}>Confirmar cancelamento</Button>
     </form>

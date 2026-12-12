@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { io } from "socket.io-client";
 import { API_REQUEST_BASE } from "@/lib/api-client";
+import styles from "./attendance-styles";
 import { useAuth } from "@/features/auth/auth-provider";
 
 export function AttendanceConnection() {
@@ -30,5 +31,5 @@ export function AttendanceConnection() {
       socket.disconnect();
     };
   }, [client, userId]);
-  return <p className="muted" role="status">{connected && userId ? "Sincronização em tempo real ativa" : "Atualização periódica ativa · reconectando ao tempo real"}</p>;
+  return <p className={styles.connection} data-connected={!!(connected && userId)} role="status">{connected && userId ? "Sincronização em tempo real ativa" : "Atualização periódica ativa · reconectando ao tempo real"}</p>;
 }

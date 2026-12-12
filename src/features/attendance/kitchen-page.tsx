@@ -11,7 +11,7 @@ import type { KitchenOrder, KitchenStatus } from "@/types/attendance";
 import { ActionError, AttendancePager, QueryPanel, useAttendanceAction } from "./attendance-shared";
 import { AttendanceConnection } from "./attendance-connection";
 import { kitchenLabels, nextKitchenAction } from "./kitchen-rules";
-import styles from "./attendance.module.css";
+import styles from "./attendance-styles";
 
 function KitchenCard({ order, canProduce }: { order: KitchenOrder; canProduce: boolean }) {
   const action = useAttendanceAction();

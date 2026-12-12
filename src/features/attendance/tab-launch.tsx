@@ -11,7 +11,7 @@ import { attendanceService } from "@/services/attendance-service";
 import type { ConsumptionTab, LaunchTabInput } from "@/types/attendance";
 import { buildConsumptionItem, isMenuAdditionalAvailable, orderItems, type ConsumptionDraft } from "./attendance-rules";
 import { ActionError, definitiveRejection, QueryPanel, useAttendanceAction } from "./attendance-shared";
-import styles from "./attendance.module.css";
+import styles from "./attendance-styles";
 
 export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
   const action = useAttendanceAction();
@@ -62,7 +62,7 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
       {!visible.length ? <EmptyState compact title="Nenhum produto disponível" description="Confira o cardápio ou a busca." /> : <div className={styles.productGrid}>
         {visible.map((product) => <Button key={product.id} type="button" variant="secondary" className={styles.productButton} aria-pressed={productId === product.id} disabled={locked} onClick={() => choose(product.id)}><strong>{product.nome}</strong><span>{formatCurrency(product.preco_base)}</span></Button>)}
       </div>}
-      {selected && <form className={styles.form} onSubmit={add}>
+      {selected && <form className={`${styles.form} ${styles.productEditor}`} onSubmit={add}>
         <h3>Configurar {selected.nome}</h3>
         {breads.length > 0 && <Field label="Tipo de pão" htmlFor="attendance-bread" required><Select id="attendance-bread" value={breadId} onChange={(e) => setBreadId(e.target.value)} required disabled={locked}><option value="">Escolha o pão</option>{breads.map((bread) => <option value={bread.id} key={bread.id}>{bread.nome} · +{formatCurrency(bread.acrescimo)}</option>)}</Select></Field>}
         {(selected.adicionais ?? []).filter(isMenuAdditionalAvailable).map((extra) => {

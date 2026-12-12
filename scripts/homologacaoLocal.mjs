@@ -8,7 +8,7 @@ if (process.env.CI || process.env.RENDER || process.env.VERCEL || process.env.NO
 const require = createRequire(import.meta.url);
 const allowed = new Set(["path","pathext","systemroot","windir","comspec","home","userprofile","appdata","localappdata","temp","tmp","tmpdir","lang","lc_all","term","systemdrive","homedrive","homepath"]);
 const os = Object.fromEntries(Object.entries(process.env).filter(([key]) => allowed.has(key.toLowerCase())));
-const child = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "dev", "--hostname", "127.0.0.1", "--port", "3000"], {
+const child = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "dev", "--webpack", "--hostname", "127.0.0.1", "--port", "3000"], {
   cwd: resolve("."),
   stdio: "inherit",
   env: { ...os, NODE_ENV: "development", NEXT_PUBLIC_SITE_URL: "http://localhost:3000", NEXT_PUBLIC_API_URL: "http://localhost:3333/api/v1", NEXT_TELEMETRY_DISABLED: "1" },

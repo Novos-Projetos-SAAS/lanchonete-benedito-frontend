@@ -10,7 +10,7 @@ import type { CashSummary, CashOpenInput, CashMoveInput, CashShift, CashGroup } 
 import { ActionError, AttendancePager, QueryPanel, definitiveRejection, useAttendanceAction } from "@/features/attendance/attendance-shared";
 import { parsePaymentCents } from "@/features/attendance/payment-rules";
 import { cashCsv, decimal, displayMoney, reportTotals, signedCents } from "./cash-rules";
-import styles from "@/features/attendance/attendance.module.css";
+import styles from "@/features/attendance/attendance-styles";
 
 const money = (v: string | null) => v == null ? "—" : displayMoney(v);
 const labels = { RECEBIMENTO: "Recebimento", ESTORNO: "Estorno", SANGRIA: "Sangria", SUPRIMENTO: "Suprimento" };
@@ -26,9 +26,8 @@ function Summary({ data }: { data: CashSummary }) {
   const { caixa, resumo } = data;
   const cards: Array<[string, string | null]> = [["Saldo inicial", caixa.saldo_inicial], ["Recebimentos brutos", resumo.recebimentos], ["Estornos", resumo.estornos], ["Recebimentos líquidos", resumo.liquido], ["Sangrias", resumo.sangrias], ["Suprimentos", resumo.suprimentos], ["Dinheiro esperado", resumo.dinheiro_esperado], ...(caixa.status === "FECHADO" ? [["Dinheiro contado", caixa.dinheiro_contado], ["Diferença", caixa.diferenca]] as Array<[string, string | null]> : [])];
   return <div className={styles.stack}>
-    <p>Caixa #{caixa.id} · {caixa.status === "ABERTO" ? "Aberto" : "Fechado"} · Operador de abertura #{caixa.aberto_por}</p>
-    <small>{formatDateTime(caixa.aberto_em)}{caixa.fechado_em ? ` — ${formatDateTime(caixa.fechado_em)} · Fechado por #${caixa.fechado_por}` : ""}</small>
-    <div className={styles.grid}>{cards.map(([title, value]) => <Card key={title} className={styles.stack}><small>{title}</small><strong className={styles.total}>{money(value)}</strong></Card>)}</div>
+    <div className={styles.summaryHeader}><div><h2>Caixa #{caixa.id} · {caixa.status === "ABERTO" ? "Aberto" : "Fechado"}</h2><small>Abertura: {formatDateTime(caixa.aberto_em)}</small></div><div><strong>{caixa.aberto_por_nome || `Operador #${caixa.aberto_por}`}</strong><small>Responsável pela abertura</small>{caixa.fechado_em && <small>Fechado por {caixa.fechado_por_nome || `operador #${caixa.fechado_por}`} · {formatDateTime(caixa.fechado_em)}</small>}</div></div>
+    <div className={styles.grid}>{cards.map(([title, value]) => <Card key={title} className={styles.metric} data-emphasis={title === "Dinheiro esperado"}><small>{title}</small><strong className={styles.total}>{money(value)}</strong></Card>)}</div>
     {caixa.motivo_diferenca && <p>Justificativa: {caixa.motivo_diferenca}</p>}
     <h3>Totais por origem e forma</h3>
     {data.grupos.length ? data.grupos.map((row) => <div className={styles.line} key={groupKey(row)}><div>{labels[row.tipo]} · {origins[row.origem]}<small> · {row.metodo} · {row.quantidade} registros</small></div><strong>{money(row.valor)}</strong></div>) : <p className="muted">Nenhum movimento neste turno.</p>}
@@ -67,11 +66,10 @@ function CashForm({ mode, data, onClose }: { mode: "ABRIR" | "SANGRIA" | "SUPRIM
       {mode === "FECHAR" && <p>Dinheiro esperado: <strong>{money(expected)}</strong>. Se houver novos movimentos, atualize e faça a conferência novamente.</p>}
       <Field label={mode === "ABRIR" ? "Saldo inicial em dinheiro (R$)" : mode === "FECHAR" ? "Dinheiro contado (R$)" : "Valor em dinheiro (R$)"} htmlFor="cash-amount" required><Input id="cash-amount" inputMode="decimal" value={amount} maxLength={14} required disabled={locked} onChange={(e) => { setAmount(e.target.value); setConfirmed(false); }} /></Field>
       {mode !== "ABRIR" && <Field label={mode === "FECHAR" ? "Justificativa da diferença (se houver)" : "Motivo"} htmlFor="cash-reason" required={mode !== "FECHAR" || (difference !== null && difference !== BigInt(0))}><Input id="cash-reason" value={reason} maxLength={500} disabled={locked} onChange={(e) => { setReason(e.target.value); setConfirmed(false); }} /></Field>}
-      {mode === "FECHAR" && <><p>Diferença: {difference == null ? "—" : money(decimal(difference))}</p><label><input type="checkbox" checked={confirmed} disabled={locked} onChange={(e) => setConfirmed(e.target.checked)} /> Conferi o dinheiro físico deste turno.</label></>}
+      {mode === "FECHAR" && <><p>Diferença: {difference == null ? "—" : money(decimal(difference))}</p><label className={styles.checkbox}><input type="checkbox" checked={confirmed} disabled={locked} onChange={(e) => setConfirmed(e.target.checked)} /> Conferi o dinheiro físico deste turno.</label></>}
       {attempt && <p className={styles.notice}>Operação sem confirmação. Repita o mesmo envio; não efetue outra movimentação física.</p>}
       <ActionError message={action.error} />
-      <Button type="submit" loading={action.saving} disabled={!attempt && !valid}>{attempt ? "Repetir confirmação" : title}</Button>
-      <Button type="button" variant="secondary" onClick={onClose} disabled={locked}>Voltar</Button>
+      <div className={styles.formActions}><Button type="button" variant="secondary" onClick={onClose} disabled={locked}>Voltar</Button><Button type="submit" loading={action.saving} disabled={!attempt && !valid}>{attempt ? "Repetir confirmação" : title}</Button></div>
     </form>
   </Dialog>;
 }
@@ -84,7 +82,7 @@ function ShiftDetail({ shift, onClose }: { shift: CashShift; onClose: () => void
     <QueryPanel pending={detail.isPending} failed={detail.isError} retry={() => void detail.refetch()}>{detail.data && <Summary data={detail.data} />}</QueryPanel>
     <h3>Movimentos do turno</h3>
     <QueryPanel pending={movements.isPending} failed={movements.isError} retry={() => void movements.refetch()}>
-      {movements.data?.items.map((row) => <div key={row.id} className={styles.line}><div>{labels[row.tipo]} · {origins[row.origem]} · {row.metodo}<p>{formatDateTime(row.criado_em)}{row.usuario_id ? ` · Operador #${row.usuario_id}` : ""}{row.pedido_id ? ` · Pedido #${row.pedido_id}` : ""}</p>{row.motivo && <p>{row.motivo}</p>}</div><strong>{money(row.valor)}</strong></div>)}
+      {movements.data?.items.map((row) => <div key={row.id} className={styles.line}><div>{labels[row.tipo]} · {origins[row.origem]} · {row.metodo}<p>{formatDateTime(row.criado_em)}{row.usuario_id ? ` · ${row.usuario_nome || `Operador #${row.usuario_id}`}` : ""}{row.pedido_id ? ` · Pedido #${row.pedido_id}` : ""}</p>{row.motivo && <p>{row.motivo}</p>}</div><strong>{money(row.valor)}</strong></div>)}
       {!movements.data?.items.length && <p>Nenhum movimento.</p>}
       <AttendancePager pagination={movements.data?.pagination} onPage={setPage} />
     </QueryPanel>
@@ -114,7 +112,7 @@ function PeriodReport() {
     </form>
     {period && <QueryPanel pending={report.isPending} failed={report.isError} retry={() => void report.refetch()}>
       <p>{period.from} a {period.to} · Horário de São Paulo</p>
-      <div className={styles.grid}>{reportCards.map(([label, value]) => <Card key={label}><small>{label}</small><p className={styles.total}>{money(decimal(value))}</p></Card>)}</div>
+      <div className={styles.grid}>{reportCards.map(([label, value]) => <Card key={label} className={styles.metric}><small>{label}</small><p className={styles.total}>{money(decimal(value))}</p></Card>)}</div>
       <Button variant="secondary" onClick={download} disabled={!report.data || report.isFetching}>Exportar CSV</Button>
       {!rows.length && <p>Nenhum evento registrado no período.</p>}
       <div className={styles.stack}>{rows.map((row) => <div className={styles.line} key={`${row.dia}/${groupKey(row)}/${row.vinculado}`}><div>{row.dia} · {labels[row.tipo]} · {origins[row.origem]}<p>{row.metodo} · {row.vinculado ? "Em caixa" : "Sem caixa"} · {row.quantidade} registros</p></div><strong>{money(row.valor)}</strong></div>)}</div>
@@ -141,7 +139,7 @@ export function CashPage() {
     </QueryPanel>
     <Card className={styles.stack}><h2>Caixas fechados</h2>
       <QueryPanel pending={history.isPending} failed={history.isError} retry={() => void history.refetch()}>
-        {history.data?.items.map((shift) => <div className={styles.line} key={shift.id}><div><strong>Caixa #{shift.id}</strong><p>{formatDateTime(shift.aberto_em)} — {shift.fechado_em ? formatDateTime(shift.fechado_em) : "—"}</p><small>Diferença: {money(shift.diferenca)}</small></div><Button variant="secondary" onClick={() => setDetail(shift)}>Ver fechamento</Button></div>)}
+        {history.data?.items.map((shift) => <div className={styles.line} key={shift.id}><div><strong>Caixa #{shift.id}</strong><p>{formatDateTime(shift.aberto_em)} — {shift.fechado_em ? formatDateTime(shift.fechado_em) : "—"}</p><small>Abertura: {shift.aberto_por_nome || `Operador #${shift.aberto_por}`} · Fechamento: {shift.fechado_por_nome || `Operador #${shift.fechado_por}`} · Diferença: {money(shift.diferenca)}</small></div><Button variant="secondary" onClick={() => setDetail(shift)}>Ver fechamento</Button></div>)}
         {!history.data?.items.length && <p>Nenhum caixa fechado.</p>}
         <AttendancePager pagination={history.data?.pagination} onPage={setPage} />
       </QueryPanel>

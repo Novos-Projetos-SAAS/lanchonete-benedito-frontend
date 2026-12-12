@@ -12,7 +12,7 @@ import type { ConsumptionTab, TabCloseInput, TabStatement } from "@/types/attend
 import { ActionError, definitiveRejection, QueryPanel, useAttendanceAction } from "./attendance-shared";
 import { checkPayments, splitAmounts, type PaymentDraft } from "./payment-rules";
 import { localOrderLabel } from "./kitchen-rules";
-import styles from "./attendance.module.css";
+import styles from "./attendance-styles";
 
 const currency = (cents: number) => formatCurrency(centsToMoney(cents));
 const draft = (amount = ""): PaymentDraft => ({ key: crypto.randomUUID(), method: "", amount, tendered: "" });
@@ -117,7 +117,7 @@ function CloseDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () => voi
       <div className={styles.line}><span>Valor aplicado à conta</span><strong>{currency(result.allocated)}</strong></div>
       <div className={styles.line}><span>{result.allocated > total ? "Excedente" : "Saldo pendente"}</span><strong>{currency(Math.abs(total - result.allocated))}</strong></div>
       <div className={styles.line}><span>Troco total</span><strong>{currency(result.change)}</strong></div>
-      <label><input type="checkbox" checked={confirmed} disabled={locked} onChange={(e) => setConfirmed(e.target.checked)} /> Confirmo que os valores foram recebidos e o troco conferido.</label>
+      <label className={styles.checkbox}><input type="checkbox" checked={confirmed} disabled={locked} onChange={(e) => setConfirmed(e.target.checked)} /> Confirmo que os valores foram recebidos e o troco conferido.</label>
       {attempt && <p className={styles.notice}>Envio sem confirmação. Não cobre novamente. Repita a mesma tentativa ou feche a janela e consulte o extrato antes de qualquer outra operação.</p>}
       <ActionError message={action.error} />
       <Button type="submit" loading={action.saving} disabled={!attempt && (!result.valid || !confirmed || methods.isError || methods.isFetching)}>{attempt ? "Repetir confirmação" : "Registrar recebimento e fechar"}</Button>
