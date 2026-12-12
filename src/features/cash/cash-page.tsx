@@ -14,6 +14,7 @@ import { compositionTotals, decimal, displayMoney, paymentTotals, reportTotals, 
 import styles from "@/features/attendance/attendance-styles";
 import { CashCsvDownload } from "./cash-csv-download";
 import { PdfDownload } from "@/components/shared/pdf-download";
+import { ThermalDownload } from "@/components/shared/thermal-download";
 
 const money = (v: string | null) => v == null ? "—" : displayMoney(v);
 const labels = { RECEBIMENTO: "Recebimento", ESTORNO: "Estorno", SANGRIA: "Sangria", SUPRIMENTO: "Suprimento" };
@@ -126,7 +127,7 @@ function ShiftDetail({ shift, onClose }: { shift: CashShift; onClose: () => void
   const movements = useQuery({ queryKey: ["attendance", "cash", "moves", shift.id, page], queryFn: () => cashService.movements(shift.id, page) });
   return <Dialog open title={`Caixa #${shift.id}`} onOpenChange={(open) => { if (!open) onClose(); }}>
     <QueryPanel pending={detail.isPending} failed={detail.isError} retry={() => void detail.refetch()}>{detail.data && <Summary data={detail.data} />}</QueryPanel>
-    {shift.status === "FECHADO" && <PdfDownload load={() => cashService.closingPdf(shift.id)} filename={`fechamento-caixa-${shift.id}.pdf`} label="PDF de fechamento" disabled={!detail.isSuccess} />}
+    {shift.status === "FECHADO" && <div className={styles.stack}><PdfDownload load={() => cashService.closingPdf(shift.id)} filename={`fechamento-caixa-${shift.id}.pdf`} label="PDF de fechamento" disabled={!detail.isSuccess} /><ThermalDownload load={width => cashService.thermalPdf(shift.id, width)} filename={`caixa-${shift.id}`} disabled={!detail.isSuccess} /></div>}
     <h3>Movimentos do turno</h3>
     <QueryPanel pending={movements.isPending} failed={movements.isError} retry={() => void movements.refetch()}>
       {movements.data?.items.map((row) => <div key={row.id} className={styles.line}><div>{labels[row.tipo]} · {origins[row.origem]} · {row.metodo}<p>{formatDateTime(row.criado_em)}{row.usuario_id ? ` · ${row.usuario_nome || `Operador #${row.usuario_id}`}` : ""}{row.pedido_id ? ` · Pedido #${row.pedido_id}` : ""}</p>{row.motivo && <p>{row.motivo}</p>}{row.pedido_id && (row.pedido_subtotal != null && row.pedido_taxa_entrega != null && row.pedido_desconto != null ? <p className="muted">Produtos: {money(row.pedido_subtotal)} · Taxa de entrega: {money(row.pedido_taxa_entrega)}{signedCents(row.pedido_desconto) !== BigInt(0) && ` · Desconto: ${money(row.pedido_desconto)}`}</p> : <p className="muted">Composição histórica indisponível; total registrado preservado.</p>)}</div><strong>{money(row.valor)}</strong></div>)}

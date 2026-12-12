@@ -13,6 +13,7 @@ import { ActionError, definitiveRejection, QueryPanel, useAttendanceAction } fro
 import { checkPayments, splitAmounts, type PaymentDraft } from "./payment-rules";
 import { localOrderLabel } from "./kitchen-rules";
 import styles from "./attendance-styles";
+import { ThermalDownload } from "@/components/shared/thermal-download";
 
 const currency = (cents: number) => formatCurrency(centsToMoney(cents));
 const draft = (amount = ""): PaymentDraft => ({ key: crypto.randomUUID(), method: "", amount, tendered: "" });
@@ -97,6 +98,7 @@ function StatementDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () =>
       {query.data && <div className={styles.stack}>
         <pre className={styles.statement}>{statementText(query.data)}</pre>
         <ActionError message={error} />
+        <ThermalDownload load={width => attendanceService.thermalPdf(tab.id, width)} filename={`comanda-${tab.id}`} disabled={query.isFetching} />
         <Button onClick={() => print(query.data!)} disabled={query.isFetching}>Imprimir pelo navegador</Button>
         <Button variant="secondary" onClick={() => void query.refetch()}>Atualizar extrato</Button>
       </div>}

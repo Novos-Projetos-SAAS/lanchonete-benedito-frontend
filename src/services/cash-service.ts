@@ -13,6 +13,7 @@ export const cashService = {
   movements: (id: string, page: number) => apiRequest<PaginatedData<CashMovement>>(`${path(id)}/movimentos?${pageQuery(page)}`),
   consolidated: (from: string, to: string) => apiRequest<CashConsolidatedReport>(`${root}/relatorio-consolidado?${new URLSearchParams({ data_inicio: from, data_fim: to })}`),
   periodPdf: (from: string, to: string) => apiRequest<Response>(`${root}/relatorio.pdf?${new URLSearchParams({ data_inicio: from, data_fim: to })}`, { raw: true }),
+  thermalPdf: (id: string, width: "58" | "80") => apiRequest<Response>(`${path(id)}/termico.pdf?largura=${width}`, { raw: true }),
   closingPdf: (id: string) => apiRequest<Response>(`${path(id)}/fechamento.pdf`, { raw: true }),
   report: (from: string, to: string) => apiRequest<CashReportRow[]>(`${root}/relatorio?${new URLSearchParams({ data_inicio: from, data_fim: to })}`),
   open: (body: CashOpenInput) => post<CashSummary>(root, body),
