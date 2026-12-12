@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button, Card, Dialog, EmptyState, Field, Input, PageHeader } from "@/components/ui";
 import { useAuth } from "@/features/auth/auth-provider";
 import { isWaiter } from "@/features/auth/waiter";
+import { KitchenPrintDialog, KitchenPrintTag } from "./kitchen-print";
 import { formatCurrency } from "@/lib/money";
 import { formatDateTime } from "@/lib/date";
 import { attendanceService } from "@/services/attendance-service";
@@ -112,11 +113,13 @@ export function TabDetailPage() {
   const [transfer, setTransfer] = useState<ConsumptionTab | null>(null);
   const [cancel, setCancel] = useState<{ tab: ConsumptionTab; order?: TabOrder } | null>(null);
   const [preview, setPreview] = useState<TabOrder | null>(null);
+  const [printRequest, setPrintRequest] = useState<{ orderId: string; justSent: boolean } | null>(null);
   const validId = /^[1-9]\d{0,18}$/.test(id);
   const query = useQuery({ queryKey: ["attendance", "tab", id], queryFn: () => attendanceService.detail(id), enabled: validId, refetchInterval: 15000 });
   const orders = useQuery({ queryKey: ["attendance", "orders", id, page], queryFn: () => attendanceService.orders(id, page), enabled: validId && query.isSuccess, refetchInterval: 15000 });
   const tab = query.data;
-  const launch = tab && hasPermission("comandas.lancar") && <TabLaunch key={tab.id} tab={tab} />;
+  const canLaunch = hasPermission("comandas.lancar");
+  const launch = tab && canLaunch && <TabLaunch key={tab.id} tab={tab} onOrderSent={(orderId) => setPrintRequest({ orderId, justSent: true })} />;
   if (!validId) return <EmptyState title="Identificação inválida" description="Volte à listagem de comandas." action={<Button asChild><Link href="/admin/comandas">Comandas</Link></Button>} />;
   return <div className={`${styles.workspace}${waiter ? " waiter-workspace" : ""}`}>
     <PageHeader eyebrow={waiter && tab?.mesa_numero ? `Comanda #${id}` : "Atendimento"} title={waiter && tab?.mesa_numero ? `Mesa ${tab.mesa_numero}` : `Comanda #${id}`} description={waiter ? undefined : "Consulte o consumo e registre novos lançamentos."} actions={<Button asChild variant="secondary"><Link href={waiter && tab?.mesa_id ? "/admin/mesas" : "/admin/comandas"}>{waiter && tab?.mesa_id ? "Voltar às mesas" : "Voltar às comandas"}</Link></Button>} />
@@ -137,7 +140,7 @@ export function TabDetailPage() {
             {tab.status === "ABERTA" && hasPermission("comandas.cancelar") && Number(tab.total) === 0 && <Button variant="danger" onClick={() => setCancel({ tab })}>Cancelar comanda</Button>}
           </div>}
           {tab.motivo_cancelamento && <p>{tab.motivo_cancelamento}</p>}
-          {!waiter && <p className={styles.notice}>Impressão por lançamento conforme configuração da loja. Recebimentos presenciais são registrados no fechamento.</p>}
+          {!waiter && <p className={styles.notice}>Recebimentos presenciais são registrados no fechamento.</p>}
         </Card>
         {waiter && launch}
         <div className={waiter ? styles.stack : styles.split}>
@@ -147,7 +150,15 @@ export function TabDetailPage() {
               {!orders.data?.items.length && <EmptyState compact title="Nenhum pedido nesta página" description="Os lançamentos aparecerão aqui." />}
               {orders.data?.items.map((order) => <div key={order.id} className={styles.stack}>
                 <div className={styles.line}><div><strong>Pedido #{order.id}</strong><p><span className={styles.stateTag}>{localOrderLabel(order.status)}</span></p><small>{formatDateTime(order.criado_em)}</small></div><strong>{formatCurrency(order.total)}</strong></div>
-                <div className={styles.actions}><Button variant="secondary" size="sm" onClick={() => setPreview(order)}>Ver itens</Button>{tab.status === "ABERTA" && ["PENDENTE", "EM_PREPARO", "PRONTO_PARA_RETIRADA"].includes(order.status) && hasPermission("comandas.cancelar_pedido") && <Button size="sm" variant="danger" onClick={() => setCancel({ tab, order })}>Cancelar pedido</Button>}</div>
+                <KitchenPrintTag status={order.impressao_cozinha} />
+                <div className={styles.actions}>
+                  <Button variant="secondary" size="sm" onClick={() => setPreview(order)}>Ver itens</Button>
+                  {tab.status === "ABERTA" && ["PENDENTE", "EM_PREPARO", "PRONTO_PARA_RETIRADA"].includes(order.status) && <>
+                    {canLaunch && order.impressao_cozinha === "NAO_SOLICITADA" && <Button variant="secondary" size="sm"
+                      onClick={() => setPrintRequest({ orderId: order.id, justSent: false })}>Decidir impressão</Button>}
+                    {hasPermission("comandas.cancelar_pedido") && <Button size="sm" variant="danger" onClick={() => setCancel({ tab, order })}>Cancelar pedido</Button>}
+                  </>}
+                </div>
               </div>)}
               <AttendancePager pagination={orders.data?.pagination} onPage={setPage} />
             </QueryPanel>
@@ -161,5 +172,7 @@ export function TabDetailPage() {
     {transfer && <TransferDialog tab={transfer} onClose={() => setTransfer(null)} />}
     {cancel && <CancelDialog tab={cancel.tab} order={cancel.order} onClose={() => setCancel(null)} />}
     {preview && tab && <OrderPreview tab={tab} order={preview} onClose={() => setPreview(null)} />}
+    {printRequest && canLaunch && <KitchenPrintDialog tabId={id} orderId={printRequest.orderId}
+      justSent={printRequest.justSent} onClose={() => setPrintRequest(null)} />}
   </div>;
 }

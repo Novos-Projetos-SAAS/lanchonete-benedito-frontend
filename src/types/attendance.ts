@@ -2,6 +2,9 @@ import type { BigIntId, Money, OrderItemInput } from "@/types/domain";
 
 export type TableState = "LIVRE" | "OCUPADA" | "FECHANDO" | "INATIVA";
 export type TabStatus = "ABERTA" | "AGUARDANDO_PAGAMENTO" | "PAGA" | "CANCELADA";
+export type KitchenPrintStatus = "NAO_SOLICITADA" | "DISPENSADA" | "NA_FILA" | "IMPRIMINDO"
+  | "IMPRESSO" | "FALHOU" | "ERRO_RETENTATIVA" | "SEM_CONFIRMACAO";
+export interface KitchenPrintResult { impressao_cozinha: KitchenPrintStatus; idempotent_replay?: boolean }
 export interface DiningTable {
   id: BigIntId;
   numero: string;
@@ -33,6 +36,7 @@ export interface TabOrder {
   versao: number;
   criado_em: string;
   observacoes: string | null;
+  impressao_cozinha?: KitchenPrintStatus;
 }
 export interface TabOrderDetail extends TabOrder {
   itens: Array<{
@@ -52,6 +56,7 @@ export type KitchenStatus = 'PENDENTE' | 'EM_PREPARO' | 'PRONTO_PARA_RETIRADA';
 export type NextKitchenStatus = 'EM_PREPARO' | 'PRONTO_PARA_RETIRADA' | 'ENTREGUE';
 export interface KitchenOrder extends Pick<TabOrder, 'id' | 'comanda_id' | 'versao' | 'criado_em' | 'observacoes'> {
   status: KitchenStatus;
+  impressao_cozinha: KitchenPrintStatus;
   comanda_versao: number;
   mesa_numero: string | null;
   itens: Array<Omit<TabOrderDetail['itens'][number], 'subtotal'>>;

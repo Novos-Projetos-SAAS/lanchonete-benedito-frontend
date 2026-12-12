@@ -1,5 +1,6 @@
 import { apiRequest } from "@/lib/api-client";
 import type { PaginatedData } from "@/types/api";
+import type { KitchenPrintResult } from "@/types/attendance";
 import type { LocalPaymentMethod, TabCloseInput, TabPaymentReceipt, TabStatement, ConsumptionTab, DiningTable, KitchenOrder, KitchenStatus, NextKitchenStatus, LaunchTabInput, LaunchTabResult, OpenTabInput, TableInput, TableState, TabHistory, TabOrder, TabOrderDetail, TabStatus } from "@/types/attendance";
 
 const root = "/admin";
@@ -33,6 +34,8 @@ export const attendanceService = {
   orders: (id: string, page = 1) => apiRequest<PaginatedData<TabOrder>>(`${tabPath(id)}/pedidos${query(page)}`),
   order: (id: string, order: string) => apiRequest<TabOrderDetail>(orderPath(id, order)),
   launch: (id: string, body: LaunchTabInput) => post<LaunchTabResult>(`${tabPath(id)}/pedidos`, body),
+  chooseKitchenPrint: (id: string, order: string, imprimir: boolean) =>
+    post<KitchenPrintResult>(`${orderPath(id, order)}/impressao-cozinha`, { imprimir }),
   kitchen: (page = 1, status?: KitchenStatus | "") => apiRequest<PaginatedData<KitchenOrder>>(`${root}/cozinha/comandas${query(page, ['status', status ?? ''])}`),
   production: (id: string, order: string, body: { versao: number; versao_pedido: number; status: NextKitchenStatus }) => post<unknown>(`${orderPath(id, order)}/status`, body),
   deliver: (id: string, order: string, body: { versao: number; versao_pedido: number }) => post<unknown>(`${orderPath(id, order)}/entregar`, body),

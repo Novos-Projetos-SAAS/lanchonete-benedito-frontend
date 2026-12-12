@@ -14,6 +14,7 @@ import type { KitchenOrder, KitchenStatus } from "@/types/attendance";
 import { ActionError, AttendancePager, QueryPanel, useAttendanceAction } from "./attendance-shared";
 import { AttendanceConnection } from "./attendance-connection";
 import { kitchenLabels, kitchenQueryKey, nextKitchenAction, readyToServe } from "./kitchen-rules";
+import { KitchenPrintTag } from "./kitchen-print";
 import styles from "./attendance-styles";
 
 function KitchenCard({ order, canProduce, canDeliver, onDelivered }: {
@@ -28,6 +29,7 @@ function KitchenCard({ order, canProduce, canDeliver, onDelivered }: {
   const version = { versao: order.comanda_versao, versao_pedido: order.versao };
   return <Card className={styles.stack} data-state={order.status}>
     <div className={styles.line}><div><strong>{order.mesa_numero ? `Mesa ${order.mesa_numero}` : "Comanda individual"}</strong><p>Pedido #{order.id} · Comanda #{order.comanda_id}</p><small>{formatDateTime(order.criado_em)}</small></div><span className={styles.stateTag}>{kitchenLabels[order.status]}</span></div>
+    <KitchenPrintTag status={order.impressao_cozinha} />
     {order.itens.map((item) => <div key={item.id} className={styles.stack}><strong>{item.quantidade}× {formatOrderItemLabel(item)}</strong>{item.tipo_pao_nome_snapshot && <span>Pão: {item.tipo_pao_nome_snapshot}</span>}{item.adicionais.map((extra) => <span key={extra.id}>{extra.quantidade_por_unidade}× {extra.nome_snapshot} por unidade</span>)}{item.observacoes && <p className={styles.notice}>Obs.: {item.observacoes}</p>}</div>)}
     {order.observacoes && <p className={styles.notice}>Pedido: {order.observacoes}</p>}
     <ActionError message={action.error} />
@@ -45,7 +47,13 @@ export function KitchenPage() {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<KitchenStatus | "">(waiter ? readyToServe : "");
   const [confirmation, setConfirmation] = useState("");
-  const query = useQuery({ queryKey: kitchenQueryKey(page, status), queryFn: () => attendanceService.kitchen(page, status), refetchInterval: 15000 });
+  const query = useQuery({
+    queryKey: kitchenQueryKey(page, status),
+    queryFn: () => attendanceService.kitchen(page, status),
+    refetchInterval: (current) => current.state.data?.items.some(({ impressao_cozinha }) =>
+      ["NA_FILA", "IMPRIMINDO", "ERRO_RETENTATIVA"].includes(impressao_cozinha),
+    ) ? 5000 : 15000,
+  });
   const canProduce = hasPermission("comandas.producao");
   const canDeliver = hasPermission("comandas.entregar") && (waiter || !canProduce);
   function selectStage(stage: KitchenStatus | "") {

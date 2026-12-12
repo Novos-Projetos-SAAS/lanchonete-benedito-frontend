@@ -20,7 +20,7 @@ import { useAuth } from "@/features/auth/auth-provider";
 import { isWaiter } from "@/features/auth/waiter";
 import { attemptScope, readAttempt, saveAttempt, clearAttempt, launchAttempt } from "./operation-attempt";
 
-export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
+export function TabLaunch({ tab, onOrderSent }: { tab: ConsumptionTab; onOrderSent: (id: string) => void }) {
   const action = useAttendanceAction();
   const menu = useQuery({ queryKey: queryKeys.menu, queryFn: publicService.menu });
   const [search, setSearch] = useState("");
@@ -73,6 +73,7 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
       clearAttempt(scope, body.chave); setAttempt(null); setItems([]); setOrderNotes(""); choose("");
       setReviewing(false);
       setConfirmed(waiter ? `Pedido #${result.pedido_id} enviado à cozinha.` : `Pedido #${result.pedido_id} registrado. Valor confirmado: ${formatCurrency(result.total_pedido)}.`);
+      onOrderSent(result.pedido_id);
     }, (cause) => { if (definitiveRejection(cause)) { clearAttempt(scope, body.chave); setAttempt(null); } });
   }
   const productName = selected && formatOrderItemLabel({ nome: selected.nome, categoria_nome_snapshot: selectedCategory, tipo_produto_snapshot: selected.tipo });
@@ -107,7 +108,7 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
   if (waiter && tab.status !== "ABERTA" && !attempt) return null;
   return <Card className={styles.stack}>
     <h2>{waiter ? "Novo pedido" : "Lançar consumo"}</h2>
-    {!waiter && <p className="muted">Selecione os produtos. O preço final é calculado pelo servidor; o lançamento entra na fila de cozinha e pode gerar impressão automática conforme a configuração da loja. O pagamento permanece pendente.</p>}
+    {!waiter && <p className="muted">Selecione os produtos. Depois de enviar à cozinha, você escolhe se quer imprimir.</p>}
     {waiter && <div role="status" className={confirmed ? "waiter-confirmation" : "sr-only"}>{confirmed}</div>}
     {(!waiter || !attempt) && <QueryPanel pending={menu.isPending} failed={menu.isError} retry={() => void menu.refetch()}>
       <Field label="Buscar produto" htmlFor="attendance-search"><Input id="attendance-search" placeholder="Produto ou categoria" value={search} onChange={(e) => setSearch(e.target.value)} disabled={locked} /></Field>

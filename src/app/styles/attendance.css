@@ -14,6 +14,12 @@
 .attendance-state-tag[data-state="LIVRE"], .attendance-state-tag[data-state="ABERTA"], .attendance-state-tag[data-state="PAGA"] { background: #e8f5eb; color: #185e32; border-color: #a9d4b5; }
 .attendance-state-tag[data-state="OCUPADA"] { background: var(--brand-soft); color: var(--brand-hover); border-color: var(--brand); }
 .attendance-state-tag[data-state="FECHANDO"], .attendance-state-tag[data-state="AGUARDANDO_PAGAMENTO"] { background: #fff5d8; color: #795100; border-color: #e5ca8b; }
+.attendance-state-tag[data-print-state="IMPRESSO"] { background: #e8f5eb; color: #185e32; border-color: #a9d4b5; }
+.attendance-state-tag[data-print-state="SEM_CONFIRMACAO"], .attendance-state-tag[data-print-state="NA_FILA"],
+.attendance-state-tag[data-print-state="IMPRIMINDO"] { background: #fff5d8; color: #795100; border-color: #e5ca8b; }
+.attendance-state-tag[data-print-state="FALHOU"], .attendance-state-tag[data-print-state="ERRO_RETENTATIVA"] {
+  background: #feeeee; color: #902222; border-color: #e8b4b4;
+}
 .attendance-total { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
 .attendance-form, .attendance-stack { display: grid; gap: .9rem; min-width: 0; }
 .attendance-error { color: #9e2020; font-weight: 600; overflow-wrap: anywhere; }
