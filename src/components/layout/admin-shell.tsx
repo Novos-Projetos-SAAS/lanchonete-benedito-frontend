@@ -28,6 +28,8 @@ import {
 } from "lucide-react";
 import { BrandMark } from "@/components/shared/brand-mark";
 import { useAuth } from "@/features/auth/auth-provider";
+import { isWaiter, waiterHome } from "@/features/auth/waiter";
+import { WaiterReadyCount } from "@/features/attendance/waiter-ready-count";
 import { Button, Drawer, Skeleton } from "@/components/ui";
 import "./admin-sidebar.css";
 
@@ -62,6 +64,7 @@ const mobilePrimaryHrefs = new Set([
 ]);
 
 const bottomPrimary = nav.filter((item) => mobilePrimaryHrefs.has(item.href));
+const waiterPrimary = nav.filter((item) => [waiterHome, "/admin/comandas", "/admin/cozinha"].includes(item.href));
 
 export function isAdminNavActive(
   pathname: string,
@@ -83,6 +86,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading, unavailable, refetch, hasPermission } = useAuth();
+  const waiter = isWaiter(user);
+  const home = waiter ? waiterHome : "/admin";
+  const returningHome = waiter && pathname === "/admin";
 
   // Recolhida por padrão. O mesmo botão alterna entre os dois estados.
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
@@ -92,7 +98,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     if (!loading && !user && !unavailable) {
       router.replace(`/admin/login?retorno=${encodeURIComponent(pathname)}`);
     }
-  }, [loading, pathname, router, unavailable, user]);
+    if (returningHome) router.replace(waiterHome);
+  }, [loading, pathname, returningHome, router, unavailable, user]);
 
   if (unavailable) {
     return (
@@ -103,7 +110,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (loading || !user) {
+  if (loading || !user || returningHome) {
     return (
       <main className="container route-loading" aria-busy="true">
         <Skeleton className="skeleton--title" />
@@ -116,8 +123,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     || (item.href === "/admin/metodos-pagamento" && hasPermission("pagamentos.listar")));
   const sidebarItems = visible.filter((item) => item.href !== "/admin/perfil");
   const current = [...nav].reverse().find((item) => isAdminNavActive(pathname, item));
-  const primaryHrefs = new Set(bottomPrimary.map((item) => item.href));
-  const moreItems = visible.filter((item) => !primaryHrefs.has(item.href));
+  const primary = waiter ? waiterPrimary : bottomPrimary;
+  const primaryHrefs = new Set(primary.map((item) => item.href));
+  const moreItems = visible.filter((item) => !primaryHrefs.has(item.href) && (!waiter || item.href !== "/admin/perfil"));
   const moreActive = moreItems.some((item) => isAdminNavActive(pathname, item));
 
   return (
@@ -127,7 +135,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     >
       <aside className="admin-sidebar">
         <div className="admin-sidebar__brand-row">
-          <BrandMark href="/admin" />
+          <BrandMark href={home} />
           <button
             type="button"
             className="admin-sidebar__toggle"
@@ -244,7 +252,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <nav className="admin-bottom-nav" aria-label="Navegação principal do painel">
-        {bottomPrimary
+        {primary
           .filter((item) => !item.permission || hasPermission(item.permission))
           .map((item) => {
             const Icon = item.icon;
@@ -256,10 +264,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               >
                 <Icon aria-hidden />
                 {item.label}
+                {waiter && item.href === "/admin/cozinha" && <WaiterReadyCount />}
               </Link>
             );
           })}
-        <Drawer
+        {(!waiter || moreItems.length > 0) && <Drawer
           open={moreOpen}
           onOpenChange={setMoreOpen}
           trigger={
@@ -291,7 +300,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <p className="muted">Seu perfil não possui outros módulos disponíveis.</p>
             )}
           </nav>
-        </Drawer>
+        </Drawer>}
       </nav>
     </div>
   );

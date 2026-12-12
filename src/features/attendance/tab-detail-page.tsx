@@ -8,6 +8,7 @@ import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Card, Dialog, EmptyState, Field, Input, PageHeader } from "@/components/ui";
 import { useAuth } from "@/features/auth/auth-provider";
+import { isWaiter } from "@/features/auth/waiter";
 import { formatCurrency } from "@/lib/money";
 import { formatDateTime } from "@/lib/date";
 import { attendanceService } from "@/services/attendance-service";
@@ -105,7 +106,8 @@ function TabHistoryPanel({ id }: { id: string }) {
 
 export function TabDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { hasPermission } = useAuth();
+  const { hasPermission, user } = useAuth();
+  const waiter = isWaiter(user);
   const [page, setPage] = useState(1);
   const [transfer, setTransfer] = useState<ConsumptionTab | null>(null);
   const [cancel, setCancel] = useState<{ tab: ConsumptionTab; order?: TabOrder } | null>(null);
@@ -114,24 +116,31 @@ export function TabDetailPage() {
   const query = useQuery({ queryKey: ["attendance", "tab", id], queryFn: () => attendanceService.detail(id), enabled: validId, refetchInterval: 15000 });
   const orders = useQuery({ queryKey: ["attendance", "orders", id, page], queryFn: () => attendanceService.orders(id, page), enabled: validId && query.isSuccess, refetchInterval: 15000 });
   const tab = query.data;
+  const launch = tab && hasPermission("comandas.lancar") && <TabLaunch key={tab.id} tab={tab} />;
   if (!validId) return <EmptyState title="Identificação inválida" description="Volte à listagem de comandas." action={<Button asChild><Link href="/admin/comandas">Comandas</Link></Button>} />;
-  return <div className={styles.workspace}>
-    <PageHeader eyebrow="Atendimento" title={`Comanda #${id}`} description="Consulte o consumo e registre novos lançamentos." actions={<Button asChild variant="secondary"><Link href="/admin/comandas">Voltar às comandas</Link></Button>} />
+  return <div className={`${styles.workspace}${waiter ? " waiter-workspace" : ""}`}>
+    <PageHeader eyebrow={waiter && tab?.mesa_numero ? `Comanda #${id}` : "Atendimento"} title={waiter && tab?.mesa_numero ? `Mesa ${tab.mesa_numero}` : `Comanda #${id}`} description={waiter ? undefined : "Consulte o consumo e registre novos lançamentos."} actions={<Button asChild variant="secondary"><Link href={waiter && tab?.mesa_id ? "/admin/mesas" : "/admin/comandas"}>{waiter && tab?.mesa_id ? "Voltar às mesas" : "Voltar às comandas"}</Link></Button>} />
     <AttendanceConnection />
     <QueryPanel pending={query.isPending} failed={query.isError && !tab} retry={() => void query.refetch()}>
       {tab && <>
         {query.isError && <p className={styles.notice} role="alert">Não foi possível atualizar a comanda. Confira a conexão antes de iniciar outra operação.</p>}
         <Card className={styles.stack}>
-          <div className={styles.line}><div>{tab.estornado_em ? <span className={styles.stateTag}>Estornada</span> : <StateTag state={tab.status} />}<h2>{tab.mesa_numero ? `Mesa ${tab.mesa_numero}` : "Comanda individual"}</h2><p>{tab.cliente_nome || "Sem identificação nominal"}</p><small>Aberta em {formatDateTime(tab.aberto_em)}</small></div><div><p>Consumo acumulado</p><strong className={styles.total}>{formatCurrency(tab.total)}</strong></div></div>
+          <div className={styles.line}><div>{tab.estornado_em ? <span className={styles.stateTag}>Estornada</span> : <StateTag state={tab.status} />}
+            {!waiter && <h2>{tab.mesa_numero ? `Mesa ${tab.mesa_numero}` : "Comanda individual"}</h2>}
+            {(tab.cliente_nome || !waiter) && <p>{tab.cliente_nome || "Sem identificação nominal"}</p>}
+            {!waiter && <small>Aberta em {formatDateTime(tab.aberto_em)}</small>}
+          </div><div><p>Consumo acumulado</p><strong className={styles.total}>{formatCurrency(tab.total)}</strong></div></div>
+          {(!waiter || hasPermission("comandas.transferir") || hasPermission("comandas.cancelar")) &&
           <div className={styles.actions}>
             <Button variant="secondary" onClick={() => void query.refetch()}>Atualizar</Button>
             {tab.status === "ABERTA" && hasPermission("comandas.transferir") && hasPermission("mesas.listar") && <Button variant="secondary" onClick={() => setTransfer(tab)}>Transferir</Button>}
             {tab.status === "ABERTA" && hasPermission("comandas.cancelar") && Number(tab.total) === 0 && <Button variant="danger" onClick={() => setCancel({ tab })}>Cancelar comanda</Button>}
-          </div>
+          </div>}
           {tab.motivo_cancelamento && <p>{tab.motivo_cancelamento}</p>}
-          <p className={styles.notice}>Impressão por lançamento conforme configuração da loja. Recebimentos presenciais são registrados no fechamento.</p>
+          {!waiter && <p className={styles.notice}>Impressão por lançamento conforme configuração da loja. Recebimentos presenciais são registrados no fechamento.</p>}
         </Card>
-        <div className={styles.split}>
+        {waiter && launch}
+        <div className={waiter ? styles.stack : styles.split}>
           <Card className={styles.stack}>
             <h2>Pedidos lançados</h2>
             <QueryPanel pending={orders.isPending} failed={orders.isError} retry={() => void orders.refetch()}>
@@ -143,10 +152,10 @@ export function TabDetailPage() {
               <AttendancePager pagination={orders.data?.pagination} onPage={setPage} />
             </QueryPanel>
           </Card>
-          {hasPermission("comandas.lancar") && <TabLaunch key={tab.id} tab={tab} />}
+          {!waiter && launch}
         </div>
-        <TabFinancial tab={tab} />
-        <TabHistoryPanel id={id} />
+        {(!waiter || hasPermission("comandas.fechar")) && <TabFinancial tab={tab} />}
+        {!waiter && <TabHistoryPanel id={id} />}
       </>}
     </QueryPanel>
     {transfer && <TransferDialog tab={transfer} onClose={() => setTransfer(null)} />}

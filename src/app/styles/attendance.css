@@ -83,3 +83,86 @@
 .attendance-product-row:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .attendance-product-row:disabled { opacity: .6; cursor: not-allowed; }
 @media (max-width: 480px) { .attendance-product-row { gap: .5rem; padding-inline: .65rem; } }
+
+.waiter-workspace { gap: .875rem; }
+.waiter-workspace :is(.button, .input, .select) { min-height: 2.75rem; }
+.waiter-workspace :is(input, select, textarea) { font-size: 1rem; }
+
+.waiter-filters { display: flex; align-items: end; gap: .5rem; }
+.waiter-filters .field { flex: 1; min-width: 0; }
+.waiter-table-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+  gap: .5rem;
+}
+
+.waiter-table {
+  --table-surface: var(--surface-muted);
+  --table-ink: var(--text);
+  --table-border: var(--border);
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: .3rem;
+  min-width: 0;
+  min-height: 6.25rem;
+  padding: .65rem;
+  border: 1px solid var(--table-border);
+  border-radius: .7rem;
+  background: var(--table-surface);
+  color: var(--table-ink);
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.waiter-table[data-state="LIVRE"] { --table-surface: #e8f5eb; --table-ink: #185e32; --table-border: #b4d8be; }
+.waiter-table[data-state="OCUPADA"] { --table-surface: #fff0d5; --table-ink: #704500; --table-border: #e7c783; }
+.waiter-table[data-state="FECHANDO"] { --table-surface: #e8f1fb; --table-ink: #234d76; --table-border: #b8cde4; }
+.waiter-table:disabled { opacity: .75; }
+.waiter-table:is(a, button:enabled):active { box-shadow: inset 0 0 0 2px currentColor; }
+.waiter-table-name { font-size: .78rem; font-weight: 650; }
+.waiter-table-name strong { display: block; font-size: 1.35rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.waiter-table-state { font-size: .8rem; font-weight: 750; }
+.waiter-table svg { position: absolute; right: .45rem; bottom: .45rem; width: 1rem; height: 1rem; }
+
+.waiter-tab-list { display: grid; gap: .5rem; }
+.waiter-tab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  min-height: 4rem;
+  padding: .65rem .8rem;
+  border: 1px solid var(--border);
+  border-radius: .7rem;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.waiter-tab > span { display: grid; gap: .25rem; }
+.waiter-tab small { color: var(--text-muted); }
+.waiter-tab-total { justify-items: end; text-align: right; }
+
+.waiter-stage-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.waiter-stage-filters .button { padding-inline: .35rem; white-space: normal; }
+.waiter-stage-filters .button[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand); color: var(--text); }
+.waiter-kitchen-grid .card[data-state="PRONTO_PARA_RETIRADA"] { border-top: 3px solid #25803d; }
+.waiter-kitchen-grid .attendance-actions > .button { flex: 1 1 auto; }
+.waiter-confirmation { padding: .65rem .8rem; border-radius: .6rem; background: #e8f5eb; color: #185e32; font-weight: 650; }
+.waiter-ready-count {
+  position: absolute;
+  top: .2rem;
+  left: calc(50% + .6rem);
+  padding: 0 .3rem;
+  border-radius: 1rem;
+  background: #185e32;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .waiter-table-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .waiter-workspace .attendance-product-list { max-height: 40dvh; }
+}
