@@ -11,7 +11,7 @@ const os = Object.fromEntries(Object.entries(process.env).filter(([key]) => allo
 const child = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "dev", "--hostname", "127.0.0.1", "--port", "3000"], {
   cwd: resolve("."),
   stdio: "inherit",
-  env: { ...os, NODE_ENV: "development", NEXT_PUBLIC_SITE_URL: "http://127.0.0.1:3000", NEXT_PUBLIC_API_URL: "http://127.0.0.1:3333/api/v1", NEXT_TELEMETRY_DISABLED: "1" },
+  env: { ...os, NODE_ENV: "development", NEXT_PUBLIC_SITE_URL: "http://localhost:3000", NEXT_PUBLIC_API_URL: "http://localhost:3333/api/v1", NEXT_TELEMETRY_DISABLED: "1" },
 });
 child.on("error", () => { console.error("Nao foi possivel iniciar o frontend local."); process.exitCode = 1; });
 child.on("exit", code => { process.exitCode = code ?? 0; });
