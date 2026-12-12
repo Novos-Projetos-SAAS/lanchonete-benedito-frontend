@@ -3,9 +3,9 @@
   "fonte": "Cardapio Castro Pires.pdf (2 páginas; nomes, composições, tamanhos e preços conferidos com o cadastro em 10/12/2026)",
   "baseUrl": "https://lanchonete-benedito.vercel.app",
   "total": 45,
-  "prontas": 29,
-  "pendentes": 16,
-  "observacao": "29 URLs publicadas na produção e verificadas por HTTP 200, image/webp e tamanho esperado em 11/12/2026; 16 itens permanecem sem imagem.",
+  "prontas": 39,
+  "pendentes": 6,
+  "observacao": "39 URLs de imagem preparadas para produção; 10 bebidas desta atualização dependem da publicação do frontend e da aplicação da seed 007. Seis itens permanecem pendentes.",
   "produtos": [
     {
       "categoria": "lanches",
@@ -601,13 +601,15 @@
       "precoPdf": "7.00",
       "arquivo": "public/images/produtos/bebidas/agua-e-refrigerantes/coca-cola-lata-350ml.webp",
       "urlPath": "/images/produtos/bebidas/agua-e-refrigerantes/coca-cola-lata-350ml.webp",
-      "imagem_url": null,
-      "status": "pendente",
-      "dimensoes": null,
-      "bytes": null,
-      "sha256": null,
-      "origem": null,
-      "motivoPendencia": "Fotografia da embalagem comercial real com autorização de uso não fornecida."
+      "imagem_url": "https://lanchonete-benedito.vercel.app/images/produtos/bebidas/agua-e-refrigerantes/coca-cola-lata-350ml.webp",
+      "status": "pronta",
+      "dimensoes": {
+        "largura": 1200,
+        "altura": 1200
+      },
+      "bytes": 126998,
+      "sha256": "5bf6efb7c39003c38a65ff21e27a275aee18902494425c9a13771639eb1b645e",
+      "origem": "geração própria a partir de foto fornecida pelo usuário (OpenAI imagegen)"
     },
     {
       "categoria": "agua-e-refrigerantes",
@@ -618,13 +620,15 @@
       "precoPdf": "7.00",
       "arquivo": "public/images/produtos/bebidas/agua-e-refrigerantes/coca-cola-zero-lata-350ml.webp",
       "urlPath": "/images/produtos/bebidas/agua-e-refrigerantes/coca-cola-zero-lata-350ml.webp",
-      "imagem_url": null,
-      "status": "pendente",
-      "dimensoes": null,
-      "bytes": null,
-      "sha256": null,
-      "origem": null,
-      "motivoPendencia": "Fotografia da embalagem comercial real com autorização de uso não fornecida."
+      "imagem_url": "https://lanchonete-benedito.vercel.app/images/produtos/bebidas/agua-e-refrigerantes/coca-cola-zero-lata-350ml.webp",
+      "status": "pronta",
+      "dimensoes": {
+        "largura": 1200,
+        "altura": 1200
+      },
+      "bytes": 168950,
+      "sha256": "dae8e7f1426d0128da9fed643e1d423f22cd1d876f6cd8a38bd3c2f21ad56b17",
+      "origem": "geração própria a partir de foto fornecida pelo usuário (OpenAI imagegen)"
     },
     {
       "categoria": "agua-e-refrigerantes",
@@ -635,13 +639,15 @@
       "precoPdf": "7.00",
       "arquivo": "public/images/produtos/bebidas/agua-e-refrigerantes/fanta-laranja-350ml.webp",
       "urlPath": "/images/produtos/bebidas/agua-e-refrigerantes/fanta-laranja-350ml.webp",
-      "imagem_url": null,
-      "status": "pendente",
-      "dimensoes": null,
-      "bytes": null,
-      "sha256": null,
-      "origem": null,
-      "motivoPendencia": "Fotografia da embalagem comercial real com autorização de uso não fornecida."
+      "imagem_url": "https://lanchonete-benedito.vercel.app/images/produtos/bebidas/agua-e-refrigerantes/fanta-laranja-350ml.webp",
+      "status": "pronta",
+      "dimensoes": {
+        "largura": 1200,
+        "altura": 1200
+      },
+      "bytes": 156168,
+      "sha256": "6a6ee394727ee16a16d8cb7df0667c81baa47e728f7a295abad4b6ebc4ecb882",
+      "origem": "geração própria a partir de foto fornecida pelo usuário (OpenAI imagegen)"
     },
     {
       "categoria": "agua-e-refrigerantes",
@@ -652,13 +658,15 @@
       "precoPdf": "7.00",
       "arquivo": "public/images/produtos/bebidas/agua-e-refrigerantes/fanta-uva-350ml.webp",
       "urlPath": "/images/produtos/bebidas/agua-e-refrigerantes/fanta-uva-350ml.webp",
-      "imagem_url": null,
-      "status": "pendente",
-      "dimensoes": null,
-      "bytes": null,
-      "sha256": null,
-      "origem": null,
-      "motivoPendencia": "Fotografia da embalagem comercial real com autorização de uso não fornecida."
+      "imagem_url": "https://lanchonete-benedito.vercel.app/images/produtos/bebidas/agua-e-refrigerantes/fanta-uva-350ml.webp",
+      "status": "pronta",
+      "dimensoes": {
+        "largura": 1200,
+        "altura": 1200
+      },
+      "bytes": 166640,
+      "sha256": "2b46bd1ff8815a73ef4d33931410bb01976b287debcfe2b94de3dd1d085e4bb0",
+      "origem": "geração própria a partir de foto fornecida pelo usuário (OpenAI imagegen)"
     },
     {
       "categoria": "agua-e-refrigerantes",
@@ -669,13 +677,15 @@
       "precoPdf": "7.00",
       "arquivo": "public/images/produtos/bebidas/agua-e-refrigerantes/guarana-antarctica-350ml.webp",
       "urlPath": "/images/produtos/bebidas/agua-e-refrigerantes/guarana-antarctica-350ml.webp",
-      "imagem_url": null,
-      "status": "pendente",
-      "dimensoes": null,
-      "bytes": null,
-      "sha256": null,
-      "origem": null,
-      "motivoPendencia": "Fotografia da embalagem comercial real com autorização de uso não fornecida."
+      "imagem_url": "https://lanchonete-benedito.vercel.app/images/produtos/bebidas/agua-e-refrigerantes/guarana-antarctica-350ml.webp",
+      "status": "pronta",
+      "dimensoes": {
+        "largura": 1200,
+        "altura": 1200
+      },
+      "bytes": 126642,
+      "sha256": "bcb5c2a099f6ebaa5d439e3423be44fe2ff9c7c9778cb7ba5552514ed5eda73d",
+      "origem": "geração própria a partir de foto fornecida pelo usuário (OpenAI imagegen)"
     },
     {
       "categoria": "agua-e-refrigerantes",
@@ -692,7 +702,7 @@
       "bytes": null,
       "sha256": null,
       "origem": null,
-      "motivoPendencia": "Sabor e embalagem não especificados; aguarda foto autorizada."
+      "motivoPendencia": "A foto enviada mostra H2O limão de 1,5 L, enquanto o cadastro informa 500 ml; o usuário pediu manter pendente."
     },
     {
       "categoria": "agua-e-refrigerantes",
@@ -709,7 +719,7 @@
       "bytes": null,
       "sha256": null,
       "origem": null,
-      "motivoPendencia": "Fotografia da embalagem comercial real com autorização de uso não fornecida."
+      "motivoPendencia": "A foto enviada da garrafa de 1 L contém marca d'água; o usuário pediu manter pendente."
     },
     {
       "categoria": "energeticos",
@@ -726,7 +736,7 @@
       "bytes": null,
       "sha256": null,
       "origem": null,
-      "motivoPendencia": "Embalagem de 350 ml não confirmada em fonte oficial e fotografia autorizada não fornecida."
+      "motivoPendencia": "A foto enviada mostra lata de 250 ml e contém marca d'água, enquanto o cadastro informa 350 ml; o usuário pediu manter pendente."
     },
     {
       "categoria": "energeticos",
@@ -743,7 +753,7 @@
       "bytes": null,
       "sha256": null,
       "origem": null,
-      "motivoPendencia": "Embalagem de 350 ml não confirmada em fonte oficial e fotografia autorizada não fornecida."
+      "motivoPendencia": "A foto enviada contém marca d'água e não confirma a embalagem de 350 ml do cadastro; o usuário pediu manter pendente."
     },
     {
       "categoria": "cervejas",
@@ -754,13 +764,15 @@
       "precoPdf": "8.00",
       "arquivo": "public/images/produtos/bebidas/cervejas/skol-lata-350ml.webp",
       "urlPath": "/images/produtos/bebidas/cervejas/skol-lata-350ml.webp",
-      "imagem_url": null,
-      "status": "pendente",
-      "dimensoes": null,
-      "bytes": null,
-      "sha256": null,
-      "origem": null,
-      "motivoPendencia": "Fotografia da embalagem comercial real com autorização de uso não fornecida."
+      "imagem_url": "https://lanchonete-benedito.vercel.app/images/produtos/bebidas/cervejas/skol-lata-350ml.webp",
+      "status": "pronta",
+      "dimensoes": {
+        "largura": 1200,
+        "altura": 1200
+      },
+      "bytes": 165816,
+      "sha256": "b88ca296236cbf384f1ddc070703fcd9ac50030fc8065cc376d567eef2d2c891",
+      "origem": "geração própria a partir de foto fornecida pelo usuário (OpenAI imagegen)"
     },
     {
       "categoria": "cervejas",
@@ -771,13 +783,15 @@
       "precoPdf": "8.00",
       "arquivo": "public/images/produtos/bebidas/cervejas/brahma-lata-350ml.webp",
       "urlPath": "/images/produtos/bebidas/cervejas/brahma-lata-350ml.webp",
-      "imagem_url": null,
-      "status": "pendente",
-      "dimensoes": null,
-      "bytes": null,
-      "sha256": null,
-      "origem": null,
-      "motivoPendencia": "Fotografia da embalagem comercial real com autorização de uso não fornecida."
+      "imagem_url": "https://lanchonete-benedito.vercel.app/images/produtos/bebidas/cervejas/brahma-lata-350ml.webp",
+      "status": "pronta",
+      "dimensoes": {
+        "largura": 1200,
+        "altura": 1200
+      },
+      "bytes": 217624,
+      "sha256": "3286b728a342436b338477ae5d233e6cbdf2ce2da6ae730f0b6e9e58258e8bc9",
+      "origem": "geração própria a partir de foto fornecida pelo usuário (OpenAI imagegen)"
     },
     {
       "categoria": "cervejas",
@@ -788,13 +802,15 @@
       "precoPdf": "7.00",
       "arquivo": "public/images/produtos/bebidas/cervejas/crystal-lata-350ml.webp",
       "urlPath": "/images/produtos/bebidas/cervejas/crystal-lata-350ml.webp",
-      "imagem_url": null,
-      "status": "pendente",
-      "dimensoes": null,
-      "bytes": null,
-      "sha256": null,
-      "origem": null,
-      "motivoPendencia": "Fotografia da embalagem comercial real com autorização de uso não fornecida."
+      "imagem_url": "https://lanchonete-benedito.vercel.app/images/produtos/bebidas/cervejas/crystal-lata-350ml.webp",
+      "status": "pronta",
+      "dimensoes": {
+        "largura": 1200,
+        "altura": 1200
+      },
+      "bytes": 159428,
+      "sha256": "edbb6c1e2faab7a117c60c5e6e3aeafa421dae5bcc97808bb5244de5d198d010",
+      "origem": "geração própria a partir de foto fornecida pelo usuário (OpenAI imagegen)"
     },
     {
       "categoria": "cervejas",
@@ -805,13 +821,15 @@
       "precoPdf": "10.00",
       "arquivo": "public/images/produtos/bebidas/cervejas/original-lata-350ml.webp",
       "urlPath": "/images/produtos/bebidas/cervejas/original-lata-350ml.webp",
-      "imagem_url": null,
-      "status": "pendente",
-      "dimensoes": null,
-      "bytes": null,
-      "sha256": null,
-      "origem": null,
-      "motivoPendencia": "Fotografia da embalagem comercial real com autorização de uso não fornecida."
+      "imagem_url": "https://lanchonete-benedito.vercel.app/images/produtos/bebidas/cervejas/original-lata-350ml.webp",
+      "status": "pronta",
+      "dimensoes": {
+        "largura": 1200,
+        "altura": 1200
+      },
+      "bytes": 210042,
+      "sha256": "ce2fda973224e5ae890ad85f13fd7404eac67bd6533ad40a79ab439bc69c7bc5",
+      "origem": "geração própria a partir de foto fornecida pelo usuário (OpenAI imagegen)"
     },
     {
       "categoria": "cervejas",
@@ -822,13 +840,15 @@
       "precoPdf": "12.00",
       "arquivo": "public/images/produtos/bebidas/cervejas/heineken-lata-350ml.webp",
       "urlPath": "/images/produtos/bebidas/cervejas/heineken-lata-350ml.webp",
-      "imagem_url": null,
-      "status": "pendente",
-      "dimensoes": null,
-      "bytes": null,
-      "sha256": null,
-      "origem": null,
-      "motivoPendencia": "Fotografia da embalagem comercial real com autorização de uso não fornecida."
+      "imagem_url": "https://lanchonete-benedito.vercel.app/images/produtos/bebidas/cervejas/heineken-lata-350ml.webp",
+      "status": "pronta",
+      "dimensoes": {
+        "largura": 1200,
+        "altura": 1200
+      },
+      "bytes": 169786,
+      "sha256": "9ea4b7b993d6b75c8ca373c0cd4f7aea1edbc643635a793717b8fa6a049a73bd",
+      "origem": "geração própria a partir de foto fornecida pelo usuário (OpenAI imagegen)"
     }
   ]
 }
