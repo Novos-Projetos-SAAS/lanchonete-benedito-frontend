@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useRef, useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Card, Dialog, EmptyState, Field, Input, PageHeader } from "@/components/ui";
 import { useAuth } from "@/features/auth/auth-provider";
 import { formatDateTime } from "@/lib/date";
 import { cashService } from "@/services/cash-service";
 import type { CashSummary, CashOpenInput, CashMoveInput, CashShift, CashGroup } from "@/types/cash";
 import { ActionError, AttendancePager, QueryPanel, definitiveRejection, useAttendanceAction } from "@/features/attendance/attendance-shared";
+import { ApiError } from "@/lib/api-client";
 import { parsePaymentCents } from "@/features/attendance/payment-rules";
 import { cashCsv, decimal, displayMoney, reportTotals, signedCents } from "./cash-rules";
 import styles from "@/features/attendance/attendance-styles";
@@ -36,9 +37,14 @@ function Summary({ data }: { data: CashSummary }) {
 
 function CashForm({ mode, data, onClose }: { mode: "ABRIR" | "SANGRIA" | "SUPRIMENTO" | "FECHAR"; data?: CashSummary; onClose: () => void }) {
   const action = useAttendanceAction();
+  const client = useQueryClient();
+  const submitting = useRef(false);
+  const completed = useRef(false);
+  const attemptRef = useRef<CashOpenInput | CashMoveInput | null>(null);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const [stale, setStale] = useState(false);
   const [attempt, setAttempt] = useState<CashOpenInput | CashMoveInput | null>(null);
   const parsed = parsePaymentCents(amount);
   const locked = action.saving || !!attempt;
@@ -48,17 +54,38 @@ function CashForm({ mode, data, onClose }: { mode: "ABRIR" | "SANGRIA" | "SUPRIM
   const title = { ABRIR: "Abrir caixa", SANGRIA: "Registrar sangria", SUPRIMENTO: "Registrar suprimento", FECHAR: "Conferir e fechar caixa" }[mode];
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (action.saving || (!attempt && !valid)) return;
+    if (submitting.current || completed.current || action.saving || (!attemptRef.current && !valid)) return;
+    if (mode !== "ABRIR" && (!data || !Number.isSafeInteger(data.revisao_movimentos))) {
+      action.setError("Atualize o caixa antes de realizar a operação.");
+      return;
+    }
+    submitting.current = true;
     const value = parsed == null ? "" : decimal(BigInt(parsed));
-    const handleError = (cause: unknown) => { if (definitiveRejection(cause)) setAttempt(null); };
+    const handleError = (cause: unknown) => {
+      if (definitiveRejection(cause)) {
+        attemptRef.current = null; setAttempt(null);
+        // A revisão do modal ficou obsoleta; não reenviar a partir dela.
+        if (cause instanceof ApiError && cause.status === 409 && cause.code === "CASH_CONFLICT") {
+          completed.current = true;
+          setStale(true);
+          action.setError("O caixa foi alterado. Confira os movimentos, volte e abra um novo formulário antes de confirmar outra operação.");
+        }
+      }
+    };
+    const success = (result: CashSummary) => {
+      completed.current = true;
+      client.setQueryData(["attendance", "cash", "current"], result.caixa.status === "ABERTO" ? result : null);
+      onClose();
+    };
+    const unlock = () => { submitting.current = false; };
     if (mode === "ABRIR") {
-      const body = (attempt as CashOpenInput | null) ?? { chave: crypto.randomUUID(), saldo_inicial: value };
-      setAttempt(body); void action.run(() => cashService.open(body), onClose, handleError);
+      const body = (attemptRef.current as CashOpenInput | null) ?? { chave: crypto.randomUUID(), saldo_inicial: value };
+      attemptRef.current = body; setAttempt(body); void action.run(() => cashService.open(body), success, handleError).finally(unlock);
     } else if (data && mode === "FECHAR") {
-      void action.run(() => cashService.close(data.caixa.id, { versao: data.caixa.versao, dinheiro_esperado: expected, dinheiro_contado: value, ...(reason.trim() ? { motivo_diferenca: reason.trim() } : {}) }), onClose);
+      void action.run(() => cashService.close(data.caixa.id, { versao: data.caixa.versao, revisao_movimentos: data.revisao_movimentos, dinheiro_esperado: expected, dinheiro_contado: value, ...(reason.trim() ? { motivo_diferenca: reason.trim() } : {}) }), success, handleError).finally(unlock);
     } else if (data && (mode === "SANGRIA" || mode === "SUPRIMENTO")) {
-      const body = (attempt as CashMoveInput | null) ?? { chave: crypto.randomUUID(), versao: data.caixa.versao, tipo: mode, valor: value, motivo: reason.trim() };
-      setAttempt(body); void action.run(() => cashService.move(data.caixa.id, body), onClose, handleError);
+      const body = (attemptRef.current as CashMoveInput | null) ?? { chave: crypto.randomUUID(), versao: data.caixa.versao, revisao_movimentos: data.revisao_movimentos, tipo: mode, valor: value, motivo: reason.trim() };
+      attemptRef.current = body; setAttempt(body); void action.run(() => cashService.move(data.caixa.id, body), success, handleError).finally(unlock);
     }
   }
   return <Dialog open title={title} onOpenChange={(open) => { if (!open && !locked) onClose(); }}>
@@ -69,7 +96,7 @@ function CashForm({ mode, data, onClose }: { mode: "ABRIR" | "SANGRIA" | "SUPRIM
       {mode === "FECHAR" && <><p>Diferença: {difference == null ? "—" : money(decimal(difference))}</p><label className={styles.checkbox}><input type="checkbox" checked={confirmed} disabled={locked} onChange={(e) => setConfirmed(e.target.checked)} /> Conferi o dinheiro físico deste turno.</label></>}
       {attempt && <p className={styles.notice}>Operação sem confirmação. Repita o mesmo envio; não efetue outra movimentação física.</p>}
       <ActionError message={action.error} />
-      <div className={styles.formActions}><Button type="button" variant="secondary" onClick={onClose} disabled={locked}>Voltar</Button><Button type="submit" loading={action.saving} disabled={!attempt && !valid}>{attempt ? "Repetir confirmação" : title}</Button></div>
+      <div className={styles.formActions}><Button type="button" variant="secondary" onClick={onClose} disabled={locked}>Voltar</Button><Button type="submit" loading={action.saving} disabled={stale || (!attempt && !valid)}>{attempt ? "Repetir confirmação" : title}</Button></div>
     </form>
   </Dialog>;
 }

@@ -10,7 +10,7 @@ export interface CashGroup {
   metodo: string; valor: string; quantidade: string;
 }
 export interface CashSummary {
-  caixa: CashShift; grupos: CashGroup[];
+  caixa: CashShift; grupos: CashGroup[]; revisao_movimentos: number;
   resumo: { dinheiro_esperado: string; recebimentos: string; estornos: string; sangrias: string; suprimentos: string; liquido: string };
 }
 export interface CashMovement extends Omit<CashGroup, "quantidade"> {
@@ -19,5 +19,5 @@ export interface CashMovement extends Omit<CashGroup, "quantidade"> {
 }
 export interface CashReportRow extends CashGroup { dia: string; vinculado: boolean }
 export type CashOpenInput = { chave: string; saldo_inicial: string };
-export type CashMoveInput = { chave: string; versao: number; tipo: "SANGRIA" | "SUPRIMENTO"; valor: string; motivo: string };
-export type CashCloseInput = { versao: number; dinheiro_esperado: string; dinheiro_contado: string; motivo_diferenca?: string };
+export type CashMoveInput = { chave: string; versao: number; revisao_movimentos: number; tipo: "SANGRIA" | "SUPRIMENTO"; valor: string; motivo: string };
+export type CashCloseInput = { versao: number; revisao_movimentos: number; dinheiro_esperado: string; dinheiro_contado: string; motivo_diferenca?: string };
