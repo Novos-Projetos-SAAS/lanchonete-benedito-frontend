@@ -1,5 +1,9 @@
 import { pizzaItemName } from "./pizza-selection";
 
+export function formatOrderItemOptionLabel(productType: unknown) {
+  return productType === "BEBIDA" ? "Base" : "Pão";
+}
+
 /**
  * Identifica produtos com nomes repetidos em categorias diferentes
  * (ex.: Calabresa em Pastéis salgados e Pizzas salgadas).

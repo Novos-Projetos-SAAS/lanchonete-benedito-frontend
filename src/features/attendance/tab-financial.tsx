@@ -1,6 +1,6 @@
 "use client";
 
-import { formatOrderItemLabel } from "@/lib/order-item-label";
+import { formatOrderItemLabel, formatOrderItemOptionLabel } from "@/lib/order-item-label";
 
 import { useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -33,7 +33,7 @@ function statementText(data: TabStatement) {
     lines.push(`Pedido #${order.id} · ${localOrderLabel(order.status)}`);
     for (const item of order.itens) {
       lines.push(`${item.quantidade}x ${formatOrderItemLabel(item)} — ${formatCurrency(item.subtotal)}`);
-      if (item.tipo_pao_nome_snapshot) lines.push(`  Pão: ${item.tipo_pao_nome_snapshot}`);
+      if (item.tipo_pao_nome_snapshot) lines.push(`  ${formatOrderItemOptionLabel(item.tipo_produto_snapshot)}: ${item.tipo_pao_nome_snapshot}`);
       for (const extra of item.adicionais) lines.push(`  ${extra.quantidade_por_unidade}x ${extra.nome_snapshot} por unidade`);
       if (item.observacoes) lines.push(`  Obs.: ${item.observacoes}`);
     }

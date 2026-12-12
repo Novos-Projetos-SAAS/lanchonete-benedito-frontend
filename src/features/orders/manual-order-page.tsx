@@ -162,7 +162,7 @@ export function ManualOrderPage() {
     }
     const bread = breads.find((option) => option.id === breadId);
     if (!bread && (breadId || breads.length)) {
-      const message = breadId ? "Este pão ficou indisponível." : "Escolha o pão do item.";
+      const message = breadId ? "Este item ficou indisponível." : "Escolha o item obrigatório.";
       if (breadId) setBreadId("");
       reportError(message, { tipo_pao_id: message });
       return;
@@ -408,7 +408,7 @@ export function ManualOrderPage() {
         open={configOpen && Boolean(selected)}
         onOpenChange={(open) => { if (!open) closeProduct(); }}
         title={selected ? `Configurar item · ${productLabel(selected)}` : "Configurar item"}
-        description={breads.length ? "Escolha o pão e configure adicionais, quantidade e observações." : "Configure adicionais, quantidade e observações."}
+        description={breads.length ? "Escolha o item e configure adicionais, quantidade e observações." : "Configure adicionais, quantidade e observações."}
         footer={
           <>
             <Button type="button" variant="ghost" onClick={closeProduct}>Cancelar</Button>
@@ -425,12 +425,12 @@ export function ManualOrderPage() {
               {selected.tipo === "PIZZA" && <PizzaChoice product={selected} products={products} value={pizzaChoice}
                 onChange={(choice) => { setPizzaChoice(choice); clearError("segundo_sabor_id"); }} error={error?.fields.segundo_sabor_id} />}
               {breads.length > 0 ? (
-                <Field label="Pão" htmlFor="manual-bread" required error={error?.fields.tipo_pao_id}>
+                <Field label="Item" htmlFor="manual-bread" required error={error?.fields.tipo_pao_id}>
                   <Select id="manual-bread" value={breadId} onChange={(event) => {
                     setBreadId(event.target.value);
                     clearError("tipo_pao_id");
                   }}>
-                    <option value="">Selecione o pão</option>
+                    <option value="">Selecione o item</option>
                     {breads.map((bread) => (
                       <option key={bread.id} value={bread.id}>
                         {bread.nome}{moneyToCents(bread.acrescimo) ? ` (+ ${formatCurrency(bread.acrescimo)})` : ""}

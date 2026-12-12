@@ -81,7 +81,7 @@ export function TabLaunch({ tab, onOrderSent }: { tab: ConsumptionTab; onOrderSe
         {!waiter && <h3>Configurar {productName}</h3>}
         {selected.tipo === "PIZZA" && <PizzaChoice product={selected} products={products} value={pizzaChoice}
           onChange={(choice) => { setPizzaChoice(choice); setPizzaError(""); }} disabled={locked} error={pizzaError} />}
-        {breads.length > 0 && <Field label="Tipo de pão" htmlFor="attendance-bread" required><Select id="attendance-bread" value={breadId} onChange={(e) => setBreadId(e.target.value)} required disabled={locked}><option value="">Escolha o pão</option>{breads.map((bread) => <option value={bread.id} key={bread.id}>{bread.nome} · +{formatCurrency(bread.acrescimo)}</option>)}</Select></Field>}
+        {breads.length > 0 && <Field label="Item" htmlFor="attendance-bread" required><Select id="attendance-bread" value={breadId} onChange={(e) => setBreadId(e.target.value)} required disabled={locked}><option value="">Escolha o item</option>{breads.map((bread) => <option value={bread.id} key={bread.id}>{bread.nome} · +{formatCurrency(bread.acrescimo)}</option>)}</Select></Field>}
         {(selected.adicionais ?? []).filter(isMenuAdditionalAvailable).map((extra) => {
           const id = extra.adicional_id || extra.id;
           return <Field key={id} label={`${extra.nome} · +${formatCurrency(extra.preco)} por unidade`} htmlFor={`attendance-extra-${id}`}><Input id={`attendance-extra-${id}`} type="number" min={0} max={Math.min(20, extra.max_quantidade_por_item ?? 20)} step={1} value={extras[id] ?? 0} onChange={(e) => setExtras((current) => ({ ...current, [id]: Number(e.target.value) }))} disabled={locked} /></Field>;

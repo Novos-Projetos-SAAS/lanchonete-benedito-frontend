@@ -32,9 +32,9 @@ export function validateProductSelection(
   const errors: string[] = [];
   const breads = availableBreadOptions(product);
   if (breadId && !breads.some((bread) => bread.id === breadId)) {
-    errors.push("Este pão ficou indisponível. Revise as opções do produto.");
+    errors.push("Este item ficou indisponível. Revise as opções do produto.");
   } else if (breads.length && !breadId) {
-    errors.push("Escolha um tipo de pão para continuar.");
+    errors.push("Escolha um item para continuar.");
   }
   for (const item of product.adicionais || []) {
     const id = item.adicional_id || item.id;

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatOrderItemLabel } from "@/lib/order-item-label";
+import { formatOrderItemLabel, formatOrderItemOptionLabel } from "@/lib/order-item-label";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -30,7 +30,7 @@ function KitchenCard({ order, canProduce, canDeliver, onDelivered }: {
   return <Card className={styles.stack} data-state={order.status}>
     <div className={styles.line}><div><strong>{order.mesa_numero ? `Mesa ${order.mesa_numero}` : "Comanda individual"}</strong><p>Pedido #{order.id} · Comanda #{order.comanda_id}</p><small>{formatDateTime(order.criado_em)}</small></div><span className={styles.stateTag}>{kitchenLabels[order.status]}</span></div>
     <KitchenPrintTag status={order.impressao_cozinha} />
-    {order.itens.map((item) => <div key={item.id} className={styles.stack}><strong>{item.quantidade}× {formatOrderItemLabel(item)}</strong>{item.tipo_pao_nome_snapshot && <span>Pão: {item.tipo_pao_nome_snapshot}</span>}{item.adicionais.map((extra) => <span key={extra.id}>{extra.quantidade_por_unidade}× {extra.nome_snapshot} por unidade</span>)}{item.observacoes && <p className={styles.notice}>Obs.: {item.observacoes}</p>}</div>)}
+    {order.itens.map((item) => <div key={item.id} className={styles.stack}><strong>{item.quantidade}× {formatOrderItemLabel(item)}</strong>{item.tipo_pao_nome_snapshot && <span>{formatOrderItemOptionLabel(item.tipo_produto_snapshot)}: {item.tipo_pao_nome_snapshot}</span>}{item.adicionais.map((extra) => <span key={extra.id}>{extra.quantidade_por_unidade}× {extra.nome_snapshot} por unidade</span>)}{item.observacoes && <p className={styles.notice}>Obs.: {item.observacoes}</p>}</div>)}
     {order.observacoes && <p className={styles.notice}>Pedido: {order.observacoes}</p>}
     <ActionError message={action.error} />
     <div className={styles.actions}>

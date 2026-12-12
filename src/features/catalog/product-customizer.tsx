@@ -97,7 +97,7 @@ export function ProductCustomizer() {
       onChange={(choice) => { setPizzaChoice(choice); setErrors([]); }} loading={menu.isPending} failed={menu.isError} retry={() => void menu.refetch()} />}
     {breads.length > 0 && (
       <fieldset className="option-group">
-        <legend>1. Escolha o pão <span>obrigatório</span></legend>
+        <legend>1. Escolha o item <span>obrigatório</span></legend>
         {breads.map((option) => (
           <Radio
             key={option.id}

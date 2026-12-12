@@ -11,7 +11,7 @@ describe("regras de montagem", () => {
     const inactive = { ...brioche, id: "5", ativo: false };
     const unpriced = { ...brioche, id: "6", acrescimo: null };
     const product = { ...lanche, tipos_pao: [brioche, inactive, unpriced] };
-    expect(validateProductSelection(product, {})).toContain("Escolha um tipo de pão para continuar.");
+    expect(validateProductSelection(product, {})).toContain("Escolha um item para continuar.");
     expect(validateProductSelection(product, {}, brioche.id)).toEqual([]);
     expect(validateProductSelection(product, {}, inactive.id)).not.toEqual([]);
     expect(validateProductSelection(product, {}, unpriced.id)).not.toEqual([]);
