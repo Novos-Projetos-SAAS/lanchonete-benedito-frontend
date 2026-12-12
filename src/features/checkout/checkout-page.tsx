@@ -14,7 +14,8 @@ import { ApiError } from "@/lib/api-client";
 import type { CheckoutAttempt } from "@/lib/idempotency";
 import { useOrderAttempt } from "./use-order-attempt";
 import { checkoutUrl, trackingUrl } from "@/lib/infinitepay";
-import { centsToMoney } from "@/lib/money";
+import { centsToMoney, formatCurrency } from "@/lib/money";
+import { deliveryEstimate } from "@/lib/delivery-estimate";
 import { isValidBrazilianMobile, maskBrazilianMobile } from "@/lib/phone-mask";
 import { queryKeys } from "@/lib/query-keys";
 import { rememberRecentOrder } from "@/lib/recent-orders";
@@ -77,7 +78,9 @@ export function CheckoutPage() {
   const isCashPayment = payments.data?.some((method) => method.id === paymentMethodId && method.codigo === "DINHEIRO") ?? false;
   const onlinePaymentMethod = payments.data?.find((method) => method.id === paymentMethodId && method.online_habilitado);
   const isOnlinePayment = Boolean(onlinePaymentMethod);
-  const total = useMemo(() => cartTotalCents(items), [items]);
+  const subtotal = useMemo(() => cartTotalCents(items), [items]);
+  const estimate = deliveryEstimate(subtotal, deliveryType, status.data?.loja?.taxa_entrega, status.isSuccess && !status.isFetching);
+  const availableFee = deliveryEstimate(subtotal, "ENTREGA", status.data?.loja?.taxa_entrega, status.isSuccess && !status.isFetching);
   useEffect(() => {
     const syncCart = (event: StorageEvent) => {
       if (event.key === useCartStore.persist.getOptions().name) void useCartStore.persist.rehydrate();
@@ -133,6 +136,10 @@ export function CheckoutPage() {
 
   async function submit(values: FormValues) {
     setSubmitError(null);
+    if (deliveryEstimate(subtotal, values.tipo_entrega, status.data?.loja?.taxa_entrega, status.isSuccess && !status.isFetching).totalCents == null) {
+      setSubmitError({ message: "Não foi possível confirmar a taxa de entrega. Atualize a consulta antes de enviar.", fields: {} });
+      return;
+    }
     const body: CreateOrderInput = {
       cliente: { nome: values.nome, telefone: values.telefone },
       tipo_entrega: values.tipo_entrega,
@@ -178,7 +185,7 @@ export function CheckoutPage() {
           <FieldGroup className="checkout-card" title="Como você quer receber?">
             <Controller control={form.control} name="tipo_entrega" render={({ field }) => <div className="delivery-options">
               <Radio name={field.name} checked={field.value === "RETIRADA"} onChange={() => field.onChange("RETIRADA")}><Store aria-hidden /><span><strong>Retirar no local</strong><small>Sem taxa de entrega</small></span></Radio>
-              <Radio name={field.name} checked={field.value === "ENTREGA"} onChange={() => field.onChange("ENTREGA")}><Truck aria-hidden /><span><strong>Receber em casa</strong><small>Taxa calculada pela loja</small></span></Radio>
+              <Radio name={field.name} checked={field.value === "ENTREGA"} onChange={() => field.onChange("ENTREGA")}><Truck aria-hidden /><span><strong>Receber em casa</strong><small>{availableFee.feeCents == null ? "Taxa a confirmar" : `Taxa: ${formatCurrency(centsToMoney(availableFee.feeCents))}`}</small></span></Radio>
             </div>} />
           </FieldGroup>
 
@@ -231,9 +238,10 @@ export function CheckoutPage() {
 
         <Card className="sticky-summary checkout-summary">
           <h2>Resumo</h2>
-          <PriceBreakdown lines={[{ label: "Itens", value: centsToMoney(total) }, { label: deliveryType === "ENTREGA" ? "Entrega (a confirmar)" : "Retirada", value: "0.00" }, { label: "Estimativa", value: centsToMoney(total), emphasis: true }]} note="" />
+          <PriceBreakdown lines={[{ label: "Produtos e adicionais", value: centsToMoney(subtotal) }, ...(estimate.feeCents == null ? [] : [{ label: deliveryType === "ENTREGA" ? "Taxa de entrega" : "Retirada", value: centsToMoney(estimate.feeCents) }]), ...(estimate.totalCents == null ? [] : [{ label: "Total estimado", value: centsToMoney(estimate.totalCents), emphasis: true }])]} note="O servidor confirma o valor definitivo." />
+          {estimate.totalCents == null && <div role="status"><p>Taxa de entrega e total a confirmar.</p><Button type="button" variant="secondary" loading={status.isFetching} onClick={() => void status.refetch()}>Atualizar taxa</Button></div>}
           <FormErrorSummary error={submitError} fieldIds={{ nome: "nome", telefone: "telefone", logradouro: "logradouro", numero: "numero", bairro: "bairro", cidade: "cidade", uf: "uf", metodo_pagamento_id: "metodo", troco_para: "troco" }} />
-          <Button full size="lg" type="submit" loading={form.formState.isSubmitting} disabled={payments.isError || payments.isLoading || status.isLoading}><CheckCircle2 aria-hidden /> {isOnlinePayment ? "Ir para pagamento seguro" : "Confirmar pedido"}</Button>
+          <Button full size="lg" type="submit" loading={form.formState.isSubmitting} disabled={payments.isError || payments.isLoading || status.isLoading || estimate.totalCents == null}><CheckCircle2 aria-hidden /> {isOnlinePayment ? "Ir para pagamento seguro" : "Confirmar pedido"}</Button>
           <Button full variant="ghost" asChild><Link href="/carrinho"><ArrowLeft aria-hidden /> Voltar ao carrinho</Link></Button>
           <p className="privacy-note">Ao confirmar, você envia apenas os dados necessários para este pedido.</p>
         </Card>

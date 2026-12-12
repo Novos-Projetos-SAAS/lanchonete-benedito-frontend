@@ -7,6 +7,7 @@ import { Minus, Plus, Save, ShoppingBasket, Trash2 } from "lucide-react";
 import { clearFormFieldError, toFormError, type FormErrorFeedback } from "@/lib/api-errors";
 import { formatCurrency, moneyToCents, centsToMoney } from "@/lib/money";
 import { availableBreadOptions } from "@/lib/order-rules";
+import { deliveryEstimate } from "@/lib/delivery-estimate";
 import { queryKeys } from "@/lib/query-keys";
 import { adminService } from "@/services/admin-service";
 import { publicService } from "@/services/public-service";
@@ -96,7 +97,9 @@ export function ManualOrderPage() {
   const storeStatus = useQuery({
     queryKey: queryKeys.storeStatus,
     queryFn: publicService.status,
-    enabled: delivery === "ENTREGA" && items.length > 0,
+    enabled: checkoutOpen || (delivery === "ENTREGA" && items.length > 0),
+    staleTime: 0,
+    refetchInterval: checkoutOpen ? 30000 : false,
   });
 
   const itemCount = items.reduce((sum, item) => sum + item.quantidade, 0);
@@ -105,11 +108,11 @@ export function ManualOrderPage() {
     0,
   );
   const subtotalKnown = items.every((item) => item.priceKnown);
-  const deliveryFee = delivery === "ENTREGA" ? storeStatus.data?.loja?.taxa_entrega : "0.00";
-  const deliveryKnown = delivery !== "ENTREGA" || (storeStatus.isSuccess && deliveryFee != null);
-  const deliveryCents = moneyToCents(deliveryFee);
-  const totalKnown = subtotalKnown && deliveryKnown;
-  const totalCents = subtotalCents + deliveryCents;
+  const estimate = deliveryEstimate(subtotalCents, delivery, storeStatus.data?.loja?.taxa_entrega, storeStatus.isSuccess && !storeStatus.isFetching);
+  const deliveryKnown = estimate.feeCents != null;
+  const deliveryCents = estimate.feeCents ?? 0;
+  const totalKnown = subtotalKnown && estimate.totalCents != null;
+  const totalCents = estimate.totalCents ?? subtotalCents;
 
   function reportError(message: string, fields: Record<string, string> = {}) {
     setError({ message, fields });
@@ -209,6 +212,11 @@ export function ManualOrderPage() {
       return;
     }
 
+    if (!totalKnown) {
+      reportError("Não foi possível confirmar os preços ou a taxa de entrega. Atualize a consulta antes de confirmar.");
+      setCheckoutOpen(true);
+      return;
+    }
     const body: CreateOrderInput = {
       cliente: { nome: name, telefone: phone },
       tipo_entrega: delivery,
@@ -463,7 +471,7 @@ export function ManualOrderPage() {
             <Button type="button" variant="ghost" disabled={saving} onClick={() => setCheckoutOpen(false)}>
               Voltar
             </Button>
-            <Button type="submit" form="manual-order-form" disabled={!items.length || saving} loading={saving}>
+            <Button type="submit" form="manual-order-form" disabled={!items.length || saving || !totalKnown} loading={saving}>
               <Save aria-hidden /> Confirmar pedido
             </Button>
           </>
@@ -529,6 +537,9 @@ export function ManualOrderPage() {
             </Field>
           </section>
           <div className="manual-order-checkout__total">
+            <span>Produtos e adicionais: {subtotalKnown ? currency(subtotalCents) : "A confirmar"}</span>
+            <span>Taxa de entrega: {deliveryKnown ? currency(deliveryCents) : "A confirmar"}</span>
+            {!deliveryKnown && <Button type="button" variant="secondary" loading={storeStatus.isFetching} onClick={() => void storeStatus.refetch()}>Atualizar taxa</Button>}
             <span>Total estimado</span>
             <strong>{totalKnown ? currency(totalCents) : "A confirmar"}</strong>
             <small>Valor definitivo confirmado pelo servidor ao criar o pedido.</small>
