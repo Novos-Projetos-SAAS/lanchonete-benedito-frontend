@@ -22,6 +22,7 @@ export interface ConsumptionTab {
   aberto_em: string;
   fechado_em: string | null;
   motivo_cancelamento: string | null;
+  estornado_em?: string | null;
 }
 export interface TabOrder {
   id: BigIntId;
@@ -71,6 +72,7 @@ export interface TabPaymentReceipt {
   comanda_id: BigIntId; usuario_id: BigIntId; total: Money; mesa_numero_snapshot: string | null; recebido_em: string;
   pagamentos: Array<TabPaymentInput & { id: BigIntId; metodo_codigo_snapshot: string; metodo_nome_snapshot: string; valor_entregue: Money; troco: Money }>;
   idempotent_replay?: boolean;
+  estorno?: { caixa_id: BigIntId; usuario_id: BigIntId; total: Money; motivo: string; estornado_em: string } | null;
 }
 export interface TabStatement {
   comanda: ConsumptionTab;

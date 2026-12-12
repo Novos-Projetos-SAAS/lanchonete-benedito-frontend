@@ -57,15 +57,32 @@ function CancelDialog({ tab, order, onClose }: { tab: ConsumptionTab; order?: Ta
   </Dialog>;
 }
 
-function OrderPreview({ id, order, onClose }: { id: string; order: TabOrder; onClose: () => void }) {
+function OrderPreview({ tab, order, onClose }: { tab: ConsumptionTab; order: TabOrder; onClose: () => void }) {
+  const id = tab.id;
+  const { hasPermission } = useAuth();
+  const action = useAttendanceAction();
+  const [itemId, setItemId] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [reason, setReason] = useState("");
   const query = useQuery({ queryKey: ["attendance", "order", id, order.id], queryFn: () => attendanceService.order(id, order.id) });
-  return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} title={`Pedido #${order.id}`}>
+  const item = query.data?.itens.find(row => row.id === itemId);
+  const count = Number(quantity);
+  const canCancel = tab.status === "ABERTA" && query.data?.status === "PENDENTE" && hasPermission("comandas.cancelar_pedido");
+  return <Dialog open onOpenChange={(open) => { if (!open && !action.saving) onClose(); }} title={`Pedido #${order.id}`}>
     <QueryPanel pending={query.isPending} failed={query.isError} retry={() => void query.refetch()}>
       {query.data && <div className={styles.stack}>
         <span className={styles.stateTag}>{localOrderLabel(query.data.status)}</span>
-        {query.data.itens.map((item) => <div className={styles.line} key={item.id}><div><strong>{item.quantidade}× {item.produto_nome_snapshot}</strong>{item.tipo_pao_nome_snapshot && <p>{item.tipo_pao_nome_snapshot}</p>}{item.adicionais.map((extra) => <p key={extra.id}>{extra.quantidade_por_unidade}× {extra.nome_snapshot} por unidade</p>)}{item.observacoes && <p>{item.observacoes}</p>}</div><strong>{formatCurrency(item.subtotal)}</strong></div>)}
+        {query.data.itens.map((item) => <div className={styles.line} key={item.id}><div><strong>{item.quantidade}× {item.produto_nome_snapshot}</strong>{item.tipo_pao_nome_snapshot && <p>{item.tipo_pao_nome_snapshot}</p>}{item.adicionais.map((extra) => <p key={extra.id}>{extra.quantidade_por_unidade}× {extra.nome_snapshot} por unidade</p>)}{item.observacoes && <p>{item.observacoes}</p>}</div><div><strong>{formatCurrency(item.subtotal)}</strong>{canCancel && <Button type="button" size="sm" variant="secondary" disabled={action.saving} onClick={() => { setItemId(item.id); setQuantity("1"); setReason(""); }}>Cancelar item</Button>}</div></div>)}
         {query.data.observacoes && <p>{query.data.observacoes}</p>}
         <strong>Total: {formatCurrency(query.data.total)}</strong>
+        {canCancel && item && <form className={styles.form} onSubmit={event => { event.preventDefault(); if (!Number.isInteger(count) || count < 1 || count > item.quantidade || !reason.trim() || action.saving) return; void action.run(() => attendanceService.cancelItem(id, order.id, { versao: tab.versao, versao_pedido: query.data!.versao, item_id: item.id, quantidade: count, motivo: reason.trim() }), onClose); }}>
+          <h3>Cancelar quantidade de {item.produto_nome_snapshot}</h3><p className={styles.notice}>Somente antes de imprimir ou iniciar a produção. O pedido original ficará cancelado no histórico e os itens restantes serão preservados em um novo lançamento.</p>
+          <Field label="Quantidade" htmlFor="partial-qty" required><Input id="partial-qty" type="number" min={1} max={item.quantidade} value={quantity} onChange={e => setQuantity(e.target.value)} required disabled={action.saving} /></Field>
+          <Field label="Motivo" htmlFor="partial-reason" required><Input id="partial-reason" value={reason} maxLength={500} onChange={e => setReason(e.target.value)} required disabled={action.saving} /></Field>
+          <ActionError message={action.error} />
+          <Button type="submit" variant="danger" loading={action.saving} disabled={!Number.isInteger(count) || count < 1 || count > item.quantidade || !reason.trim()}>Confirmar cancelamento parcial</Button>
+          <Button type="button" variant="secondary" disabled={action.saving} onClick={() => setItemId("")}>Voltar</Button>
+        </form>}
       </div>}
     </QueryPanel>
   </Dialog>;
@@ -103,7 +120,7 @@ export function TabDetailPage() {
       {tab && <>
         {query.isError && <p className={styles.notice} role="alert">Não foi possível atualizar a comanda. Confira a conexão antes de iniciar outra operação.</p>}
         <Card className={styles.stack}>
-          <div className={styles.line}><div><StateTag state={tab.status} /><h2>{tab.mesa_numero ? `Mesa ${tab.mesa_numero}` : "Comanda individual"}</h2><p>{tab.cliente_nome || "Sem identificação nominal"}</p><small>Aberta em {formatDateTime(tab.aberto_em)}</small></div><div><p>Consumo acumulado</p><strong className={styles.total}>{formatCurrency(tab.total)}</strong></div></div>
+          <div className={styles.line}><div>{tab.estornado_em ? <span className={styles.stateTag}>Estornada</span> : <StateTag state={tab.status} />}<h2>{tab.mesa_numero ? `Mesa ${tab.mesa_numero}` : "Comanda individual"}</h2><p>{tab.cliente_nome || "Sem identificação nominal"}</p><small>Aberta em {formatDateTime(tab.aberto_em)}</small></div><div><p>Consumo acumulado</p><strong className={styles.total}>{formatCurrency(tab.total)}</strong></div></div>
           <div className={styles.actions}>
             <Button variant="secondary" onClick={() => void query.refetch()}>Atualizar</Button>
             {tab.status === "ABERTA" && hasPermission("comandas.transferir") && hasPermission("mesas.listar") && <Button variant="secondary" onClick={() => setTransfer(tab)}>Transferir</Button>}
@@ -132,6 +149,6 @@ export function TabDetailPage() {
     </QueryPanel>
     {transfer && <TransferDialog tab={transfer} onClose={() => setTransfer(null)} />}
     {cancel && <CancelDialog tab={cancel.tab} order={cancel.order} onClose={() => setCancel(null)} />}
-    {preview && <OrderPreview id={id} order={preview} onClose={() => setPreview(null)} />}
+    {preview && tab && <OrderPreview tab={tab} order={preview} onClose={() => setPreview(null)} />}
   </div>;
 }

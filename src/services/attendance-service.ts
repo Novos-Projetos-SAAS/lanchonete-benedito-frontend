@@ -17,6 +17,7 @@ export const attendanceService = {
   statement: (id: string) => apiRequest<TabStatement>(`${tabPath(id)}/extrato`),
   requestBill: (id: string, versao: number) => post<ConsumptionTab>(`${tabPath(id)}/solicitar-pagamento`, { versao }),
   reopen: (id: string, body: { versao: number; motivo: string }) => post<ConsumptionTab>(`${tabPath(id)}/reabrir`, body),
+  refund: (id: string, body: { chave: string; versao: number; motivo: string; devolucao_confirmada: true }) => post<TabPaymentReceipt>(`${tabPath(id)}/estornar`, body),
   close: (id: string, body: TabCloseInput) => post<TabPaymentReceipt>(`${tabPath(id)}/fechar`, body),
   tables: (page = 1, state?: TableState | "") => apiRequest<PaginatedData<DiningTable>>(`${root}/mesas${query(page, ["situacao", state ?? ""])}`),
   createTable: (body: TableInput) => post<DiningTable>(`${root}/mesas`, body),
@@ -32,5 +33,6 @@ export const attendanceService = {
   launch: (id: string, body: LaunchTabInput) => post<LaunchTabResult>(`${tabPath(id)}/pedidos`, body),
   kitchen: (page = 1, status?: KitchenStatus | "") => apiRequest<PaginatedData<KitchenOrder>>(`${root}/cozinha/comandas${query(page, ['status', status ?? ''])}`),
   production: (id: string, order: string, body: { versao: number; versao_pedido: number; status: NextKitchenStatus }) => post<unknown>(`${orderPath(id, order)}/status`, body),
+  cancelItem: (id: string, order: string, body: { versao: number; versao_pedido: number; item_id: string; quantidade: number; motivo: string }) => post<unknown>(`${orderPath(id, order)}/cancelar-item`, body),
   cancelOrder: (id: string, order: string, body: { versao: number; versao_pedido: number; motivo: string; cozinha_ciente?: boolean }) => post<unknown>(`${orderPath(id, order)}/cancelar`, body),
 };

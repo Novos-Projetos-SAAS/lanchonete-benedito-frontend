@@ -31,7 +31,7 @@ export function TabListPage() {
     <QueryPanel pending={query.isPending} failed={query.isError} retry={() => void query.refetch()}>
       {!query.data?.items.length ? <EmptyState title="Nenhuma comanda nesta página" description="Abra uma comanda ou altere o filtro." /> : <div className={styles.grid}>
         {query.data.items.map((tab) => <Card key={tab.id} className={styles.tableCard} data-state={tab.status}>
-          <StateTag state={tab.status} /><h2>#{tab.id} · {tab.mesa_numero ? `Mesa ${tab.mesa_numero}` : "Balcão"}</h2>
+          {tab.estornado_em ? <span className={styles.stateTag}>Estornada</span> : <StateTag state={tab.status} />}<h2>#{tab.id} · {tab.mesa_numero ? `Mesa ${tab.mesa_numero}` : "Balcão"}</h2>
           <p>{tab.cliente_nome || "Sem identificação nominal"}</p><small>{formatDateTime(tab.aberto_em)}</small>
           <strong className={styles.total}>{formatCurrency(tab.total)}</strong>
           <Button asChild size="sm"><Link href={`/admin/comandas/${tab.id}`}>Ver consumo</Link></Button>

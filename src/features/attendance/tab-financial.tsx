@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Card, Dialog, Field, Input, Select } from "@/components/ui";
 import { useAuth } from "@/features/auth/auth-provider";
@@ -39,9 +39,43 @@ function statementText(data: TabStatement) {
   if (fechamento) {
     lines.push(`Recebido em: ${formatDateTime(fechamento.recebido_em)}`, `Operador #${fechamento.usuario_id}`);
     for (const payment of fechamento.pagamentos) lines.push(`${payment.metodo_nome_snapshot}: ${formatCurrency(payment.valor)}`, `  Entregue: ${formatCurrency(payment.valor_entregue)} · Troco: ${formatCurrency(payment.troco)}`);
+    if (fechamento.estorno) lines.push("ESTORNO INTEGRAL REGISTRADO", `Valor devolvido: ${formatCurrency(fechamento.estorno.total)}`, `Em: ${formatDateTime(fechamento.estorno.estornado_em)} · Caixa #${fechamento.estorno.caixa_id}`, `Motivo: ${fechamento.estorno.motivo}`);
     lines.push("SALDO: R$ 0,00");
   }
   return lines.join("\n");
+}
+
+function RefundDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () => void }) {
+  const action = useAttendanceAction();
+  const [reason, setReason] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const attempt = useRef<{ chave: string; versao: number; motivo: string; devolucao_confirmada: true } | null>(null);
+  const [uncertain, setUncertain] = useState(false);
+  const query = useQuery({ queryKey: ["attendance", "statement", tab.id], queryFn: () => attendanceService.statement(tab.id), staleTime: 0 });
+  const receipt = query.data?.fechamento;
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (action.saving || !receipt || receipt.estorno || (!attempt.current && (!confirmed || !reason.trim() || query.isFetching || query.isError))) return;
+    const body = attempt.current ?? { chave: crypto.randomUUID(), versao: tab.versao, motivo: reason.trim(), devolucao_confirmada: true as const };
+    attempt.current = body;
+    setUncertain(true);
+    void action.run(() => attendanceService.refund(tab.id, body), onClose, cause => { if (definitiveRejection(cause)) { attempt.current = null; setUncertain(false); setConfirmed(false); } });
+  }
+  return <Dialog open title={`Registrar estorno #${tab.id}`} onOpenChange={open => { if (!open && !action.saving) onClose(); }} description="Estorno integral, nas formas originais. Não executa devolução bancária ou de cartão; registre somente após realizar e conferir a devolução.">
+    <QueryPanel pending={query.isPending} failed={query.isError} retry={() => void query.refetch()}>
+      {receipt && <form className={styles.form} onSubmit={submit}>
+        <strong className={styles.total}>Total: {formatCurrency(receipt.total)}</strong>
+        {receipt.pagamentos.map(p => <div key={p.id} className={styles.line}><span>{p.metodo_nome_snapshot}</span><strong>{formatCurrency(p.valor)}</strong></div>)}
+        {receipt.estorno ? <p className={styles.notice}>Estorno já registrado.</p> : <>
+          <Field label="Motivo" htmlFor="refund-reason" required><Input id="refund-reason" value={reason} maxLength={500} onChange={e => setReason(e.target.value)} required disabled={action.saving || uncertain} /></Field>
+          <label className={styles.checkbox}><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} disabled={action.saving || uncertain} /> Confirmo a devolução integral nas formas indicadas.</label>
+          {uncertain && <p className={styles.notice}>Não devolva novamente. Consulte o comprovante ou repita a confirmação com a mesma chave.</p>}
+          <ActionError message={action.error} />
+          <Button type="submit" variant="danger" loading={action.saving} disabled={!uncertain && (!confirmed || !reason.trim() || query.isFetching)}>Registrar estorno</Button>
+        </>}
+      </form>}
+    </QueryPanel>
+  </Dialog>;
 }
 
 function StatementDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () => void }) {
@@ -130,6 +164,7 @@ export function TabFinancial({ tab }: { tab: ConsumptionTab }) {
   const { hasPermission } = useAuth();
   const action = useAttendanceAction();
   const [statement, setStatement] = useState(false);
+  const [refunding, setRefunding] = useState(false);
   const [closing, setClosing] = useState<ConsumptionTab | null>(null);
   const [request, setRequest] = useState<ConsumptionTab | null>(null);
   const [reopen, setReopen] = useState<ConsumptionTab | null>(null);
@@ -137,13 +172,15 @@ export function TabFinancial({ tab }: { tab: ConsumptionTab }) {
   const canClose = hasPermission("comandas.fechar");
   return <Card className={styles.stack}>
     <h2>Conta e recebimentos</h2>
-    <p className={styles.notice}>{tab.status === "PAGA" ? "Comanda recebida. Consulte o comprovante abaixo." : "O fechamento exige que todos os pedidos ativos estejam servidos e o total esteja conciliado."}</p>
+    <p className={styles.notice}>{tab.estornado_em ? "Estorno integral registrado. Recebimento original preservado." : tab.status === "PAGA" ? "Comanda recebida. Consulte o comprovante abaixo." : "O fechamento exige que todos os pedidos ativos estejam servidos e o total esteja conciliado."}</p>
     <ActionError message={action.error} />
     <div className={styles.actions}>
       <Button variant="secondary" onClick={() => setStatement(true)}>{tab.status === "PAGA" ? "Ver comprovante" : "Ver extrato"}</Button>
+      {canClose && hasPermission("caixa.movimentar") && tab.status === "PAGA" && !tab.estornado_em && <Button variant="danger" onClick={() => setRefunding(true)}>Registrar estorno</Button>}
       {canClose && tab.status === "ABERTA" && moneyToCents(tab.total) > 0 && <Button onClick={() => setRequest(tab)}>Solicitar conta</Button>}
       {canClose && tab.status === "AGUARDANDO_PAGAMENTO" && <><Button onClick={() => setClosing(tab)}>Receber e fechar</Button><Button variant="secondary" onClick={() => { setReason(""); setReopen(tab); }}>Reabrir atendimento</Button></>}
     </div>
+    {refunding && <RefundDialog tab={tab} onClose={() => setRefunding(false)} />}
     {statement && <StatementDialog tab={tab} onClose={() => setStatement(false)} />}
     {closing && <CloseDialog tab={closing} onClose={() => { setClosing(null); void action.run(async () => undefined); }} />}
     {request && <Dialog open title="Solicitar conta" description="Confira os lançamentos antes de continuar. A conta ficará congelada até receber ou reabrir." onOpenChange={(open) => { if (!open && !action.saving) setRequest(null); }}>
