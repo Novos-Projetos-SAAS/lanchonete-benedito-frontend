@@ -1,0 +1,2 @@
+# Homologação local
+Use a branch feat/comandas e Node.js 22. Execute npm ci e npm run homologacao. Acesse http://127.0.0.1:3000/admin. O comando força NEXT_PUBLIC_API_URL=http://127.0.0.1:3333/api/v1 e NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3000, sem alterar arquivos de configuração existentes. Inicie antes a API com o comando homologacao do backend. Não utilize localhost alternadamente com 127.0.0.1 para preservar cookies e CORS. Nenhum deploy de produção é necessário.
