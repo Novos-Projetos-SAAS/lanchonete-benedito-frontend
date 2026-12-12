@@ -10,8 +10,9 @@ import type { CashSummary, CashOpenInput, CashMoveInput, CashShift, CashGroup } 
 import { ActionError, AttendancePager, QueryPanel, definitiveRejection, useAttendanceAction } from "@/features/attendance/attendance-shared";
 import { ApiError } from "@/lib/api-client";
 import { parsePaymentCents } from "@/features/attendance/payment-rules";
-import { cashCsv, decimal, displayMoney, reportTotals, signedCents } from "./cash-rules";
+import { decimal, displayMoney, reportTotals, signedCents } from "./cash-rules";
 import styles from "@/features/attendance/attendance-styles";
+import { CashCsvDownload } from "./cash-csv-download";
 
 const money = (v: string | null) => v == null ? "—" : displayMoney(v);
 const labels = { RECEBIMENTO: "Recebimento", ESTORNO: "Estorno", SANGRIA: "Sangria", SUPRIMENTO: "Suprimento" };
@@ -126,11 +127,6 @@ function PeriodReport() {
   const validPeriod = !!from && !!to && from <= to && (Date.parse(to) - Date.parse(from)) / 86400000 <= 365;
   const totals = reportTotals(rows);
   const reportCards: Array<[string, bigint]> = [["Recebimentos", totals.recebimentos], ["Estornos", totals.estornos], ["Líquido", totals.liquido], ["Líquido sem caixa", totals.semCaixa]];
-  function download() {
-    if (!period || !canExport) return;
-    const url = URL.createObjectURL(new Blob(["\ufeff", cashCsv(rows)], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a"); link.href = url; link.download = `recebimentos-${period.from}-${period.to}.csv`; document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
   return <Card className={styles.stack}>
     <h2>Relatório de recebimentos por período</h2>
     <p className="muted">Inclui eventos registrados após a ativação do módulo, inclusive sem caixa aberto. Não é extrato bancário nem histórico retroativo.</p>
@@ -138,7 +134,7 @@ function PeriodReport() {
       <Field label="Data inicial" htmlFor="cash-from"><Input id="cash-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} required /></Field>
       <Field label="Data final" htmlFor="cash-to"><Input id="cash-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} required /></Field>
       <Button type="submit" loading={report.isFetching} disabled={!validPeriod}>Consultar</Button>
-      <Button type="button" variant="secondary" onClick={download} disabled={!canExport}>Exportar CSV</Button>
+      <CashCsvDownload enabled={canExport} rows={rows} filename={period ? `recebimentos-${period.from}-${period.to}.csv` : "recebimentos.csv"} />
     </form>
     {!validPeriod && <p className={styles.error}>Informe um período válido de até 366 dias.</p>}
     {!canExport && <p className="muted">Consulte o período para habilitar a exportação CSV.</p>}
