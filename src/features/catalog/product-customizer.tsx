@@ -1,5 +1,7 @@
 "use client";
 
+import { formatOrderItemLabel } from "@/lib/order-item-label";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -50,6 +52,7 @@ export function ProductCustomizer() {
   if (product.isLoading) return <main className="container section" id="conteudo-principal"><Skeleton className="skeleton--title" /><div className="product-detail"><Skeleton className="skeleton--hero" /><Skeleton className="skeleton--hero" /></div></main>;
   if (product.isError || !product.data) return <main className="container centered-page" id="conteudo-principal"><ErrorState title="Produto indisponível" description="Esse item pode ter sido pausado ou o servidor não respondeu." action={<Button asChild><Link href="/"><ArrowLeft aria-hidden /> Voltar ao cardápio</Link></Button>} /></main>;
   const data = product.data;
+  const label = formatOrderItemLabel({ nome: data.nome, tipo_produto_snapshot: data.tipo });
 
   function addToCart() {
     if (addingRef.current) return;
@@ -72,11 +75,11 @@ export function ProductCustomizer() {
       adicionais: (data.adicionais || []).filter((item) => (additionals[item.id] || 0) > 0).map((item) => ({ id: item.id, nome: item.nome, preco: item.preco, quantidade: additionals[item.id] })),
       observacoes: notes.trim() || undefined,
     });
-    toast({ tone: "success", title: "Item adicionado ao carrinho", description: `${quantity}× ${data.nome}` });
+    toast({ tone: "success", title: "Item adicionado ao carrinho", description: `${quantity}× ${label}` });
     router.replace(returnPath);
   }
 
-  return <main className="container section product-page" id="conteudo-principal"><Link className="back-link" href={returnPath}><ArrowLeft aria-hidden /> Voltar ao cardápio</Link><div className="product-detail"><div className="product-detail__visual"><ProductImage product={data} sizes="(min-width: 48rem) 50vw, 100vw" priority largePlaceholder fill={false} />{resolveProductImage(data) && <div className="product-detail__label"> IMAGENS MERAMENTE ILUSTRATIVAS</div>  }</div><div className="product-detail__content"><p className="eyebrow">Personalize seu pedido</p><h1>{data.nome}</h1>{data.descricao && <p className="product-description" style={{ whiteSpace: "pre-wrap" }}>{data.descricao}</p>}<div className="base-price"><span>A partir de</span><CurrencyText value={data.preco_base} /></div>
+  return <main className="container section product-page" id="conteudo-principal"><Link className="back-link" href={returnPath}><ArrowLeft aria-hidden /> Voltar ao cardápio</Link><div className="product-detail"><div className="product-detail__visual"><ProductImage product={data} sizes="(min-width: 48rem) 50vw, 100vw" priority largePlaceholder fill={false} />{resolveProductImage(data) && <div className="product-detail__label"> IMAGENS MERAMENTE ILUSTRATIVAS</div>  }</div><div className="product-detail__content"><p className="eyebrow">Personalize seu pedido</p><h1>{label}</h1>{data.descricao && <p className="product-description" style={{ whiteSpace: "pre-wrap" }}>{data.descricao}</p>}<div className="base-price"><span>A partir de</span><CurrencyText value={data.preco_base} /></div>
     {breads.length > 0 && (
       <fieldset className="option-group">
         <legend>1. Escolha o pão <span>obrigatório</span></legend>

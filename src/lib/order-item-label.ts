@@ -9,7 +9,7 @@ export function formatOrderItemLabel(item: {
   produto_nome_snapshot?: unknown;
   nome?: unknown;
 }): string {
-  const category = String(item.categoria_nome_snapshot || item.tipo_produto_snapshot || "").trim();
+  const category = String(item.categoria_nome_snapshot ?? "").trim() || String(item.tipo_produto_snapshot ?? "").trim();
   const product = String(item.produto_nome_snapshot || item.nome || "Item").trim();
   return category ? `${category} — ${product}` : product;
 }

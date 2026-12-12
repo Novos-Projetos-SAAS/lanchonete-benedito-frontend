@@ -38,6 +38,8 @@ export interface TabOrderDetail extends TabOrder {
   itens: Array<{
     id: BigIntId;
     produto_nome_snapshot: string;
+    categoria_nome_snapshot?: string | null;
+    tipo_produto_snapshot?: string | null;
     tipo_pao_nome_snapshot?: string | null;
     quantidade: number;
     subtotal: Money;

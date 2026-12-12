@@ -11,6 +11,10 @@ describe("formatOrderItemLabel", () => {
     expect(formatOrderItemLabel({ tipo_produto_snapshot: "PIZZA", produto_nome_snapshot: "Calabresa" })).toBe("PIZZA — Calabresa");
   });
 
+  it("não perde o tipo se a categoria estiver em branco", () => {
+    expect(formatOrderItemLabel({ categoria_nome_snapshot: "  ", tipo_produto_snapshot: "PIZZA", produto_nome_snapshot: "Palmito" })).toBe("PIZZA — Palmito");
+  });
+
   it("preserva o nome quando o pedido não possui categoria nem tipo", () => {
     expect(formatOrderItemLabel({ produto_nome_snapshot: "Item legado" })).toBe("Item legado");
   });

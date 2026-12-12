@@ -1,5 +1,7 @@
 "use client";
 
+import { formatOrderItemLabel } from "@/lib/order-item-label";
+
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Card, EmptyState, Field, Input, Select, Textarea } from "@/components/ui";
@@ -33,6 +35,7 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
   const products = consumptionCategories(menu.data ?? []).flatMap(category => category.produtos);
   const categories = consumptionCategories(menu.data ?? [], search);
   const selected = products.find((product) => product.id === productId);
+  const selectedCategory = menu.data?.find(category => category.produtos?.some(product => product.id === productId))?.nome;
   const breads = availableBreadOptions(selected);
   const locked = action.saving || !!attempt || tab.status !== "ABERTA";
 
@@ -43,7 +46,7 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
     event.preventDefault();
     if (!selected || locked || items.length >= 30) return;
     try {
-      const item = buildConsumptionItem(selected, breadId, extras, quantity, notes);
+      const item = buildConsumptionItem(selected, breadId, extras, quantity, notes, selectedCategory);
       setItems((current) => [...current, { ...item, key: crypto.randomUUID() }]);
       choose(""); setConfirmed("");
     } catch (cause) { action.setError(cause instanceof Error ? cause.message : "Revise o item."); }
@@ -73,7 +76,7 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
         </section>)}
       </div>}
       {selected && <form className={`${styles.form} ${styles.productEditor}`} onSubmit={add}>
-        <h3>Configurar {selected.nome}</h3>
+        <h3>Configurar {formatOrderItemLabel({ nome: selected.nome, categoria_nome_snapshot: selectedCategory, tipo_produto_snapshot: selected.tipo })}</h3>
         {breads.length > 0 && <Field label="Tipo de pão" htmlFor="attendance-bread" required><Select id="attendance-bread" value={breadId} onChange={(e) => setBreadId(e.target.value)} required disabled={locked}><option value="">Escolha o pão</option>{breads.map((bread) => <option value={bread.id} key={bread.id}>{bread.nome} · +{formatCurrency(bread.acrescimo)}</option>)}</Select></Field>}
         {(selected.adicionais ?? []).filter(isMenuAdditionalAvailable).map((extra) => {
           const id = extra.adicional_id || extra.id;

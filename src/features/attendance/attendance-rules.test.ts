@@ -7,7 +7,8 @@ const product: Product = { id: "1", categoria_id: "2", nome: "Lanche", tipo: "LA
   adicionais: [{ id: "4", nome: "Bacon", preco: "2.25", ativo: true, disponivel_hoje: true, max_quantidade_por_item: 2 }] };
 describe("itens de consumo local", () => {
   it("calcula estimativa de pão e adicionais e envia só os campos da API", () => {
-    const item = buildConsumptionItem(product, "3", { "4": 2 }, 2, "Sem cebola");
+    const item = buildConsumptionItem(product, "3", { "4": 2 }, 2, "Sem cebola", "Lanches");
+    expect(item.name).toBe("Lanches — Lanche");
     expect(item.unitCents * item.quantidade).toBe(4800);
     expect(orderItems([{ ...item, key: "draft" }])).toEqual([{ produto_id: "1", tipo_pao_id: "3", quantidade: 2, adicionais: [{ adicional_id: "4", quantidade: 2 }], observacoes: "Sem cebola" }]);
   });

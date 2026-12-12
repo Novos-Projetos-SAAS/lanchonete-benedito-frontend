@@ -1,5 +1,7 @@
 "use client";
 
+import { formatOrderItemLabel } from "@/lib/order-item-label";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -163,7 +165,7 @@ export function MenuPage() {
               <Card className="sticky-summary">
                 <div className="menu-cart-summary__title"><div><p className="eyebrow">Seu pedido</p><h2 id="menu-cart-title">Carrinho</h2></div><ShoppingBag aria-hidden /></div>
                 {!itemCount ? <div className="menu-cart-summary__empty"><Store aria-hidden /><p>Seu carrinho está vazio.</p><small>Escolha um item para começar.</small></div> : <>
-                  <ul>{cartItems.slice(0, 3).map((item) => <li key={item.key}><span>{item.quantidade}× {item.nome}</span><CurrencyText value={centsToMoney(cartTotalCents([item]))} /></li>)}</ul>
+                  <ul>{cartItems.slice(0, 3).map((item) => <li key={item.key}><span>{item.quantidade}× {formatOrderItemLabel({ nome: item.nome, tipo_produto_snapshot: item.tipo })}</span><CurrencyText value={centsToMoney(cartTotalCents([item]))} /></li>)}</ul>
                   {cartItems.length > 3 && <p className="menu-cart-summary__more">+ {cartItems.length - 3} configurações no carrinho</p>}
                   <div className="menu-cart-summary__total"><span>Subtotal</span><CurrencyText value={centsToMoney(cartTotal)} /></div>
                   <Button asChild full><Link href="/carrinho">Ver carrinho</Link></Button>

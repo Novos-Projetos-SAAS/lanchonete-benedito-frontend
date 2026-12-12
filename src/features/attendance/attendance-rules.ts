@@ -1,4 +1,5 @@
 import { availableBreadOptions, validateProductSelection } from "@/lib/order-rules";
+import { formatOrderItemLabel } from "@/lib/order-item-label";
 import { moneyToCents } from "@/lib/money";
 import type { AdditionalOption, OrderItemInput, Product, PublicMenu } from "@/types/domain";
 
@@ -14,7 +15,7 @@ export interface ConsumptionDraft extends OrderItemInput {
   unitCents: number;
 }
 
-export function buildConsumptionItem(product: Product, breadId: string, extras: Record<string, number>, quantity: number, notes: string): Omit<ConsumptionDraft, "key"> {
+export function buildConsumptionItem(product: Product, breadId: string, extras: Record<string, number>, quantity: number, notes: string, category?: string): Omit<ConsumptionDraft, "key"> {
   if (!product.ativo || !product.disponivel_hoje || product.preco_base == null) throw new Error("Produto indisponível.");
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) throw new Error("Informe de 1 a 50 unidades.");
   const errors = validateProductSelection(product, extras, breadId);
@@ -31,7 +32,7 @@ export function buildConsumptionItem(product: Product, breadId: string, extras: 
     produto_id: product.id, tipo_pao_id: bread?.id ?? null, quantidade: quantity,
     adicionais: selected.map(({ id, qty }) => ({ adicional_id: id, quantidade: qty })),
     observacoes: notes.trim() || null,
-    name: product.nome,
+    name: formatOrderItemLabel({ nome: product.nome, categoria_nome_snapshot: category, tipo_produto_snapshot: product.tipo }),
     description: [bread?.nome, ...selected.map(({ option, qty }) => `${qty}× ${option.nome}`)].filter(Boolean).join(" · "),
     unitCents: moneyToCents(product.preco_base) + moneyToCents(bread?.acrescimo) + selected.reduce((sum, { option, qty }) => sum + moneyToCents(option.preco) * qty, 0),
   };

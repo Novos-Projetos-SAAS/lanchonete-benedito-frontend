@@ -1,5 +1,7 @@
 "use client";
 
+import { formatOrderItemLabel } from "@/lib/order-item-label";
+
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -94,6 +96,8 @@ export function ManualOrderPage() {
     ? menu.data?.find((category) => category.id === categoryId)?.produtos || []
     : products;
   const selected = products.find((product) => product.id === productId);
+  const categoryOf = (product: Product) => menu.data?.find(category => category.id === product.categoria_id)?.nome;
+  const productLabel = (product: Product) => formatOrderItemLabel({ nome: product.nome, categoria_nome_snapshot: categoryOf(product), tipo_produto_snapshot: product.tipo });
   const breads = availableBreadOptions(selected);
   const storeStatus = useQuery({
     queryKey: queryKeys.storeStatus,
@@ -167,7 +171,7 @@ export function ManualOrderPage() {
         quantidade: itemQty,
         adicionais: extras.map((item) => ({ adicional_id: item.id, quantidade: 1 })),
         observacoes: itemNotes || null,
-        nome: selected.nome,
+        nome: productLabel(selected),
         detalhe: [bread?.nome, ...extras.map((item) => item.nome)]
           .filter(Boolean)
           .join(" · ") || "Configuração padrão",
@@ -359,7 +363,7 @@ export function ManualOrderPage() {
                 >
                   <AdminProductPhoto product={product} />
                   <span className="catalog-card__info">
-                    <strong className="catalog-card__name">{product.nome}</strong>
+                    <strong className="catalog-card__name">{productLabel(product)}</strong>
                     {product.descricao && <span className="catalog-card__description">{product.descricao}</span>}
                     {product.preco_base != null && <span className="catalog-card__price">{formatCurrency(product.preco_base)}</span>}
                     <span className="catalog-card__edit">Selecionar <Plus aria-hidden /></span>
@@ -390,7 +394,7 @@ export function ManualOrderPage() {
       <Dialog
         open={configOpen && Boolean(selected)}
         onOpenChange={(open) => { if (!open) closeProduct(); }}
-        title={selected ? `Configurar item · ${selected.nome}` : "Configurar item"}
+        title={selected ? `Configurar item · ${productLabel(selected)}` : "Configurar item"}
         description={breads.length ? "Escolha o pão e configure adicionais, quantidade e observações." : "Configure adicionais, quantidade e observações."}
         footer={
           <>

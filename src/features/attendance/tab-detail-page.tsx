@@ -1,5 +1,7 @@
 "use client";
 
+import { formatOrderItemLabel } from "@/lib/order-item-label";
+
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -72,11 +74,11 @@ function OrderPreview({ tab, order, onClose }: { tab: ConsumptionTab; order: Tab
     <QueryPanel pending={query.isPending} failed={query.isError} retry={() => void query.refetch()}>
       {query.data && <div className={styles.stack}>
         <span className={styles.stateTag}>{localOrderLabel(query.data.status)}</span>
-        {query.data.itens.map((item) => <div className={styles.line} key={item.id}><div><strong>{item.quantidade}× {item.produto_nome_snapshot}</strong>{item.tipo_pao_nome_snapshot && <p>{item.tipo_pao_nome_snapshot}</p>}{item.adicionais.map((extra) => <p key={extra.id}>{extra.quantidade_por_unidade}× {extra.nome_snapshot} por unidade</p>)}{item.observacoes && <p>{item.observacoes}</p>}</div><div><strong>{formatCurrency(item.subtotal)}</strong>{canCancel && <Button type="button" size="sm" variant="secondary" disabled={action.saving} onClick={() => { setItemId(item.id); setQuantity("1"); setReason(""); }}>Cancelar item</Button>}</div></div>)}
+        {query.data.itens.map((item) => <div className={styles.line} key={item.id}><div><strong>{item.quantidade}× {formatOrderItemLabel(item)}</strong>{item.tipo_pao_nome_snapshot && <p>{item.tipo_pao_nome_snapshot}</p>}{item.adicionais.map((extra) => <p key={extra.id}>{extra.quantidade_por_unidade}× {extra.nome_snapshot} por unidade</p>)}{item.observacoes && <p>{item.observacoes}</p>}</div><div><strong>{formatCurrency(item.subtotal)}</strong>{canCancel && <Button type="button" size="sm" variant="secondary" disabled={action.saving} onClick={() => { setItemId(item.id); setQuantity("1"); setReason(""); }}>Cancelar item</Button>}</div></div>)}
         {query.data.observacoes && <p>{query.data.observacoes}</p>}
         <strong>Total: {formatCurrency(query.data.total)}</strong>
         {canCancel && item && <form className={styles.form} onSubmit={event => { event.preventDefault(); if (!Number.isInteger(count) || count < 1 || count > item.quantidade || !reason.trim() || action.saving) return; void action.run(() => attendanceService.cancelItem(id, order.id, { versao: tab.versao, versao_pedido: query.data!.versao, item_id: item.id, quantidade: count, motivo: reason.trim() }), onClose); }}>
-          <h3>Cancelar quantidade de {item.produto_nome_snapshot}</h3><p className={styles.notice}>Somente antes de imprimir ou iniciar a produção. O pedido original ficará cancelado no histórico e os itens restantes serão preservados em um novo lançamento.</p>
+          <h3>Cancelar quantidade de {formatOrderItemLabel(item)}</h3><p className={styles.notice}>Somente antes de imprimir ou iniciar a produção. O pedido original ficará cancelado no histórico e os itens restantes serão preservados em um novo lançamento.</p>
           <Field label="Quantidade" htmlFor="partial-qty" required><Input id="partial-qty" type="number" min={1} max={item.quantidade} value={quantity} onChange={e => setQuantity(e.target.value)} required disabled={action.saving} /></Field>
           <Field label="Motivo" htmlFor="partial-reason" required><Input id="partial-reason" value={reason} maxLength={500} onChange={e => setReason(e.target.value)} required disabled={action.saving} /></Field>
           <ActionError message={action.error} />
