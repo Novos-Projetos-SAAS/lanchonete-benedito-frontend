@@ -15,6 +15,7 @@ export interface CashSummary {
 }
 export interface CashMovement extends Omit<CashGroup, "quantidade"> {
   usuario_nome?: string | null;
+  pedido_subtotal?: string | null; pedido_taxa_entrega?: string | null; pedido_desconto?: string | null;
   id: string; caixa_id: string | null; pedido_id: string | null; comanda_pagamento_id: string | null; usuario_id: string | null; motivo: string | null; criado_em: string;
 }
 export interface CashReportRow extends CashGroup { dia: string; vinculado: boolean }

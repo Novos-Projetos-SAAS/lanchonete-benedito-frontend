@@ -10,7 +10,7 @@ import type { CashSummary, CashOpenInput, CashMoveInput, CashShift, CashGroup } 
 import { ActionError, AttendancePager, QueryPanel, definitiveRejection, useAttendanceAction } from "@/features/attendance/attendance-shared";
 import { ApiError } from "@/lib/api-client";
 import { parsePaymentCents } from "@/features/attendance/payment-rules";
-import { decimal, displayMoney, reportTotals, signedCents } from "./cash-rules";
+import { decimal, displayMoney, paymentTotals, reportTotals, signedCents } from "./cash-rules";
 import styles from "@/features/attendance/attendance-styles";
 import { CashCsvDownload } from "./cash-csv-download";
 
@@ -24,6 +24,22 @@ const today = () => {
   return `${part("year")}-${part("month")}-${part("day")}`;
 };
 
+function PaymentCards({ rows }: { rows: CashGroup[] }) {
+  const methods = paymentTotals(rows);
+  const received = methods.reduce((sum, row) => sum + row.received, BigInt(0));
+  const refunded = methods.reduce((sum, row) => sum + row.refunded, BigInt(0));
+  const digital = methods.filter(row => ["Pix", "Cartão de crédito", "Cartão de débito"].includes(row.label)).reduce((sum, row) => sum + row.net, BigInt(0));
+  return <section className={styles.stack} aria-label="Recebimentos por forma de pagamento">
+    <h3>Recebimentos por forma de pagamento</h3>
+    <div className={styles.grid}>
+      <Card className={styles.metric} data-emphasis="true"><small>Total recebido (bruto)</small><strong className={styles.total}>{money(decimal(received))}</strong><small>Após estornos: {money(decimal(received - refunded))}</small></Card>
+      <Card className={styles.metric}><small>Pix + cartões (líquido)</small><strong className={styles.total}>{money(decimal(digital))}</strong><small>Subtotal informativo dos meios digitais</small></Card>
+    </div>
+    <div className={styles.grid}>{methods.filter(row => row.label !== "Outras formas" || row.received !== BigInt(0) || row.refunded !== BigInt(0)).map(row => <Card key={row.label} className={styles.metric}><small>{row.label}</small><strong className={styles.total}>{money(decimal(row.received))}</strong>{row.refunded !== BigInt(0) && <small>Estornos: {money(decimal(row.refunded))} · Líquido: {money(decimal(row.net))}</small>}</Card>)}</div>
+    <p className="muted">Somente recebimentos de vendas; abertura, sangrias e suprimentos não entram nesses totais. Pix e cartões não entram no saldo físico.</p>
+  </section>;
+}
+
 function Summary({ data }: { data: CashSummary }) {
   const { caixa, resumo } = data;
   const cards: Array<[string, string | null]> = [["Saldo inicial", caixa.saldo_inicial], ["Recebimentos brutos", resumo.recebimentos], ["Estornos", resumo.estornos], ["Recebimentos líquidos", resumo.liquido], ["Sangrias", resumo.sangrias], ["Suprimentos", resumo.suprimentos], ["Dinheiro esperado", resumo.dinheiro_esperado], ...(caixa.status === "FECHADO" ? [["Dinheiro contado", caixa.dinheiro_contado], ["Diferença", caixa.diferenca]] as Array<[string, string | null]> : [])];
@@ -31,6 +47,7 @@ function Summary({ data }: { data: CashSummary }) {
     <div className={styles.summaryHeader}><div><h2>Caixa #{caixa.id} · {caixa.status === "ABERTO" ? "Aberto" : "Fechado"}</h2><small>Abertura: {formatDateTime(caixa.aberto_em)}</small></div><div><strong>{caixa.aberto_por_nome || `Operador #${caixa.aberto_por}`}</strong><small>Responsável pela abertura</small>{caixa.fechado_em && <small>Fechado por {caixa.fechado_por_nome || `operador #${caixa.fechado_por}`} · {formatDateTime(caixa.fechado_em)}</small>}</div></div>
     <div className={styles.grid}>{cards.map(([title, value]) => <Card key={title} className={styles.metric} data-emphasis={title === "Dinheiro esperado"}><small>{title}</small><strong className={styles.total}>{money(value)}</strong></Card>)}</div>
     {caixa.motivo_diferenca && <p>Justificativa: {caixa.motivo_diferenca}</p>}
+    <PaymentCards rows={data.grupos} />
     <h3>Totais por origem e forma</h3>
     {data.grupos.length ? data.grupos.map((row) => <div className={styles.line} key={groupKey(row)}><div>{labels[row.tipo]} · {origins[row.origem]}<small> · {row.metodo} · {row.quantidade} registros</small></div><strong>{money(row.valor)}</strong></div>) : <p className="muted">Nenhum movimento neste turno.</p>}
   </div>;
@@ -110,7 +127,7 @@ function ShiftDetail({ shift, onClose }: { shift: CashShift; onClose: () => void
     <QueryPanel pending={detail.isPending} failed={detail.isError} retry={() => void detail.refetch()}>{detail.data && <Summary data={detail.data} />}</QueryPanel>
     <h3>Movimentos do turno</h3>
     <QueryPanel pending={movements.isPending} failed={movements.isError} retry={() => void movements.refetch()}>
-      {movements.data?.items.map((row) => <div key={row.id} className={styles.line}><div>{labels[row.tipo]} · {origins[row.origem]} · {row.metodo}<p>{formatDateTime(row.criado_em)}{row.usuario_id ? ` · ${row.usuario_nome || `Operador #${row.usuario_id}`}` : ""}{row.pedido_id ? ` · Pedido #${row.pedido_id}` : ""}</p>{row.motivo && <p>{row.motivo}</p>}</div><strong>{money(row.valor)}</strong></div>)}
+      {movements.data?.items.map((row) => <div key={row.id} className={styles.line}><div>{labels[row.tipo]} · {origins[row.origem]} · {row.metodo}<p>{formatDateTime(row.criado_em)}{row.usuario_id ? ` · ${row.usuario_nome || `Operador #${row.usuario_id}`}` : ""}{row.pedido_id ? ` · Pedido #${row.pedido_id}` : ""}</p>{row.motivo && <p>{row.motivo}</p>}{row.pedido_id && (row.pedido_subtotal != null && row.pedido_taxa_entrega != null && row.pedido_desconto != null ? <p className="muted">Produtos: {money(row.pedido_subtotal)} · Taxa de entrega: {money(row.pedido_taxa_entrega)}{signedCents(row.pedido_desconto) !== BigInt(0) && ` · Desconto: ${money(row.pedido_desconto)}`}</p> : <p className="muted">Composição histórica indisponível; total registrado preservado.</p>)}</div><strong>{money(row.valor)}</strong></div>)}
       {!movements.data?.items.length && <p>Nenhum movimento.</p>}
       <AttendancePager pagination={movements.data?.pagination} onPage={setPage} />
     </QueryPanel>
@@ -142,6 +159,7 @@ function PeriodReport() {
     {period && !report.isError && <QueryPanel pending={report.isPending} failed={false} retry={() => void report.refetch()}>
       <p>{period.from} a {period.to} · Horário de São Paulo</p>
       <div className={styles.grid}>{reportCards.map(([label, value]) => <Card key={label} className={styles.metric}><small>{label}</small><p className={styles.total}>{money(decimal(value))}</p></Card>)}</div>
+      <PaymentCards rows={rows} />
       {!rows.length && <p>Nenhum evento registrado no período.</p>}
       <div className={styles.stack}>{rows.map((row) => <div className={styles.line} key={`${row.dia}/${groupKey(row)}/${row.vinculado}`}><div>{row.dia} · {labels[row.tipo]} · {origins[row.origem]}<p>{row.metodo} · {row.vinculado ? "Em caixa" : "Sem caixa"} · {row.quantidade} registros</p></div><strong>{money(row.valor)}</strong></div>)}</div>
     </QueryPanel>}

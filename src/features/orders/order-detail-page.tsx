@@ -13,7 +13,7 @@ import { formatOrderItemLabel } from "@/lib/order-item-label";
 import { queryKeys } from "@/lib/query-keys";
 import { adminService } from "@/services/admin-service";
 import type { OrderStatus, PaymentStatus } from "@/types/domain";
-import { Button, Card, ConfirmDialog, CurrencyText, Dialog, EmptyState, ErrorState, Field, Input, PageHeader, Select, Skeleton, StatusBadge } from "@/components/ui";
+import { Button, Card, ConfirmDialog, CurrencyText, Dialog, EmptyState, ErrorState, Field, Input, PageHeader, PriceBreakdown, Select, Skeleton, StatusBadge } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { PermissionGate } from "@/components/shared/permission-gate";
 import { useReprint } from "@/features/printing/use-reprint";
@@ -85,6 +85,7 @@ export function OrderDetailPage() {
     <div className="order-detail-grid">
       <div className="stack">
         <Card className="admin-card"><div className="order-detail-status"><div><small>Status do pedido</small><StatusBadge status={data.status} /></div>{data.status_pagamento && <div><small>Pagamento</small><StatusBadge status={data.status_pagamento} /></div>}<div><small>Total</small><CurrencyText value={data.total || data.valor_total} /></div></div></Card>
+        {typeof data.subtotal === "string" && typeof data.taxa_entrega === "string" && typeof data.desconto === "string" && typeof data.total === "string" && <Card className="admin-card"><h2>Composição do total</h2><PriceBreakdown lines={[{ label: "Produtos e adicionais", value: data.subtotal }, { label: "Taxa de entrega", value: data.taxa_entrega }, ...(Number(data.desconto) > 0 ? [{ label: "Desconto", value: `-${data.desconto}` }] : []), { label: "Total do pedido", value: data.total, emphasis: true }]} /></Card>}
         <Card className="admin-card"><h2>Itens</h2>{items.length ? <div className="order-items">{items.map((item, index) => <div key={String(item.id || index)}><div><strong>{String(item.quantidade || 1)}× {formatOrderItemLabel(item)}</strong><CurrencyText value={String(item.subtotal || "0.00")} /></div>{item.tipo_pao_nome_snapshot ? <p>Pão: {String(item.tipo_pao_nome_snapshot)}</p> : null}{Array.isArray(item.adicionais) && item.adicionais.length ? <ul>{(item.adicionais as Array<Record<string, unknown>>).map((extra, extraIndex) => <li key={String(extra.id || extraIndex)}>{String(extra.quantidade_por_unidade || 1)}× {String(extra.nome_snapshot || "Adicional")}</li>)}</ul> : null}{item.observacoes ? <p>Obs.: {String(item.observacoes)}</p> : null}</div>)}</div> : <EmptyState compact title="Sem itens" description="O backend não retornou os itens deste pedido." />}</Card>
         <Card className="admin-card"><h2>Entrega e contato</h2><dl className="detail-list"><div><dt>Cliente</dt><dd>{data.cliente_nome || "—"}</dd></div><div><dt>Telefone</dt><dd>{String(data.cliente_telefone || "—")}</dd></div>{data.tipo_entrega === "ENTREGA" && <div><dt>Endereço</dt><dd>{[data.endereco_logradouro, data.endereco_numero, data.endereco_bairro, data.endereco_cidade].filter(Boolean).map(String).join(", ") || "—"}</dd></div>}<div><dt>Forma de pagamento</dt><dd>{String(data.metodo_pagamento_nome_snapshot || "—")}</dd></div></dl></Card>
       </div>
