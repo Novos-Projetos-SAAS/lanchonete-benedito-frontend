@@ -189,6 +189,7 @@ export interface AddressInput {
 
 export interface OrderItemInput {
     produto_id: BigIntId;
+    segundo_sabor_id?: BigIntId;
     tipo_pao_id?: BigIntId | null;
     quantidade: number;
     adicionais: Array<{ adicional_id: BigIntId; quantidade: number }>;

@@ -5,7 +5,9 @@ import { formatOrderItemLabel } from "@/lib/order-item-label";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Card, Dialog, EmptyState, Field, Input, Select, Textarea } from "@/components/ui";
+import { PizzaChoice } from "@/components/shared/pizza-choice";
 import { availableBreadOptions } from "@/lib/order-rules";
+import { emptyPizzaSelection, pizzaSelectionFor } from "@/lib/pizza-selection";
 import { centsToMoney, formatCurrency } from "@/lib/money";
 import { queryKeys } from "@/lib/query-keys";
 import { publicService } from "@/services/public-service";
@@ -24,6 +26,8 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
   const [search, setSearch] = useState("");
   const [productId, setProductId] = useState("");
   const [breadId, setBreadId] = useState("");
+  const [pizzaChoice, setPizzaChoice] = useState(emptyPizzaSelection);
+  const [pizzaError, setPizzaError] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [extras, setExtras] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState("");
@@ -46,12 +50,15 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
 
   function choose(id: string) {
     setProductId(id); setBreadId(""); setQuantity(1); setExtras({}); setNotes(""); action.setError("");
+    setPizzaChoice(emptyPizzaSelection); setPizzaError("");
   }
   function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected || locked || items.length >= 30) return;
+    const pizza = pizzaSelectionFor(selected, products, pizzaChoice);
+    if (pizza.error) { setPizzaError(pizza.error); return; }
     try {
-      const item = buildConsumptionItem(selected, breadId, extras, quantity, notes, selectedCategory);
+      const item = buildConsumptionItem(selected, breadId, extras, quantity, notes, selectedCategory, pizza.second);
       setItems((current) => [...current, { ...item, key: crypto.randomUUID() }]);
       choose(""); setConfirmed("");
     } catch (cause) { action.setError(cause instanceof Error ? cause.message : "Revise o item."); }
@@ -71,6 +78,8 @@ export function TabLaunch({ tab }: { tab: ConsumptionTab }) {
   const productName = selected && formatOrderItemLabel({ nome: selected.nome, categoria_nome_snapshot: selectedCategory, tipo_produto_snapshot: selected.tipo });
   const editor = selected && <form className={waiter ? styles.form : `${styles.form} ${styles.productEditor}`} onSubmit={add}>
         {!waiter && <h3>Configurar {productName}</h3>}
+        {selected.tipo === "PIZZA" && <PizzaChoice product={selected} products={products} value={pizzaChoice}
+          onChange={(choice) => { setPizzaChoice(choice); setPizzaError(""); }} disabled={locked} error={pizzaError} />}
         {breads.length > 0 && <Field label="Tipo de pão" htmlFor="attendance-bread" required><Select id="attendance-bread" value={breadId} onChange={(e) => setBreadId(e.target.value)} required disabled={locked}><option value="">Escolha o pão</option>{breads.map((bread) => <option value={bread.id} key={bread.id}>{bread.nome} · +{formatCurrency(bread.acrescimo)}</option>)}</Select></Field>}
         {(selected.adicionais ?? []).filter(isMenuAdditionalAvailable).map((extra) => {
           const id = extra.adicional_id || extra.id;

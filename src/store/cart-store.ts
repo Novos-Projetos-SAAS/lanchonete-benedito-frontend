@@ -19,6 +19,7 @@ export interface CartItem {
   categoriaNome?: string | null;
   tipo: ProductType;
   precoBase: Money;
+  segundoSabor?: { id: BigIntId; nome: string };
   quantidade: number;
   pao?: { id: BigIntId; nome: string; acrescimo: Money };
   adicionais: CartAdditional[];
@@ -27,7 +28,7 @@ export interface CartItem {
 
 function itemKey(item: Omit<CartItem, "key" | "quantidade">) {
   const additions = [...item.adicionais].sort((a, b) => a.id.localeCompare(b.id)).map((a) => `${a.id}:${a.quantidade}`).join("|");
-  return [item.produtoId, ...(item.pao ? [`pao:${item.pao.id}`] : []), additions, item.observacoes?.trim() || ""].join("::");
+  return [item.produtoId, ...(item.segundoSabor ? [`segundo:${item.segundoSabor.id}`] : []), ...(item.pao ? [`pao:${item.pao.id}`] : []), additions, item.observacoes?.trim() || ""].join("::");
 }
 
 interface CartState {

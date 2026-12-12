@@ -1,11 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { buildConsumptionItem, consumptionCategories, orderItems } from "./attendance-rules";
+import { emptyPizzaSelection, pizzaSelectionFor } from "@/lib/pizza-selection";
 import type { Product } from "@/types/domain";
 
 const product: Product = { id: "1", categoria_id: "2", nome: "Lanche", tipo: "LANCHE", preco_base: "18.00", ativo: true, disponivel_hoje: true,
   tipos_pao: [{ id: "3", codigo: "BRIOCHE", nome: "Brioche", acrescimo: "1.50", ativo: true }],
   adicionais: [{ id: "4", nome: "Bacon", preco: "2.25", ativo: true, disponivel_hoje: true, max_quantidade_por_item: 2 }] };
 describe("itens de consumo local", () => {
+  it("exige formato e preserva o segundo sabor e valor de uma pizza no lançamento", () => {
+    const first: Product = { ...product, nome: "Frango com Catupiry", tipo: "PIZZA", preco_base: "79.99", tipos_pao: [], adicionais: [] };
+    const second: Product = { ...first, id: "6", nome: "Moda da Casa", preco_base: "95.99" };
+    expect(pizzaSelectionFor(first, [first, second], emptyPizzaSelection).error).toContain("inteira");
+    expect(pizzaSelectionFor(first, [first, second], { mode: "inteira", secondId: "" })).toEqual({ second: undefined, error: "" });
+    expect(pizzaSelectionFor(first, [first, second], { mode: "meio-a-meio", secondId: first.id }).error).toContain("segundo sabor");
+    const selection = pizzaSelectionFor(first, [first, second], { mode: "meio-a-meio", secondId: second.id });
+    const item = buildConsumptionItem(first, "", {}, 1, "", "Pizzas", selection.second);
+    expect(item.name).toBe("Pizzas — Meia Frango com Catupiry + meia Moda da Casa");
+    expect(item.unitCents).toBe(8799);
+    expect(orderItems([{ ...item, key: "pizza" }])[0]).toMatchObject({ quantidade: 1, segundo_sabor_id: "6" });
+  });
   it("calcula estimativa de pão e adicionais e envia só os campos da API", () => {
     const item = buildConsumptionItem(product, "3", { "4": 2 }, 2, "Sem cebola", "Lanches");
     expect(item.name).toBe("Lanches — Lanche");
