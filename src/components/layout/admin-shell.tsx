@@ -29,7 +29,7 @@ import {
 import { BrandMark } from "@/components/shared/brand-mark";
 import { useAuth } from "@/features/auth/auth-provider";
 import { isWaiter, waiterHome } from "@/features/auth/waiter";
-import { WaiterReadyCount } from "@/features/attendance/waiter-ready-count";
+import { KitchenReadyCount } from "@/features/attendance/kitchen-ready-count";
 import { Button, Drawer, Skeleton } from "@/components/ui";
 import "./admin-sidebar.css";
 
@@ -56,15 +56,7 @@ const nav = [
   { href: "/admin/perfil", label: "Meu perfil", icon: UserRound },
 ];
 
-const mobilePrimaryHrefs = new Set([
-  "/admin",
-  "/admin/pedidos",
-  "/admin/pedidos/novo",
-  "/admin/impressoes",
-]);
-
-const bottomPrimary = nav.filter((item) => mobilePrimaryHrefs.has(item.href));
-const waiterPrimary = nav.filter((item) => [waiterHome, "/admin/comandas", "/admin/cozinha"].includes(item.href));
+const attendanceHrefs = new Set(["/admin/mesas", "/admin/comandas", "/admin/cozinha"]);
 
 export function isAdminNavActive(
   pathname: string,
@@ -123,9 +115,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     || (item.href === "/admin/metodos-pagamento" && hasPermission("pagamentos.listar")));
   const sidebarItems = visible.filter((item) => item.href !== "/admin/perfil");
   const current = [...nav].reverse().find((item) => isAdminNavActive(pathname, item));
-  const primary = waiter ? waiterPrimary : bottomPrimary;
+  const attendanceItems = sidebarItems.filter((item) => attendanceHrefs.has(item.href));
+  const primary = attendanceItems.length ? attendanceItems : sidebarItems.slice(0, 3);
   const primaryHrefs = new Set(primary.map((item) => item.href));
-  const moreItems = visible.filter((item) => !primaryHrefs.has(item.href) && (!waiter || item.href !== "/admin/perfil"));
+  const moreItems = visible.filter((item) => !primaryHrefs.has(item.href));
   const moreActive = moreItems.some((item) => isAdminNavActive(pathname, item));
 
   return (
@@ -252,23 +245,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <nav className="admin-bottom-nav" aria-label="Navegação principal do painel">
-        {primary
-          .filter((item) => !item.permission || hasPermission(item.permission))
-          .map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link
-                href={item.href}
-                key={item.href}
-                aria-current={isAdminNavActive(pathname, item) ? "page" : undefined}
-              >
-                <Icon aria-hidden />
-                {item.label}
-                {waiter && item.href === "/admin/cozinha" && <WaiterReadyCount />}
-              </Link>
-            );
-          })}
-        {(!waiter || moreItems.length > 0) && <Drawer
+        {primary.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Link
+              href={item.href}
+              key={item.href}
+              aria-current={isAdminNavActive(pathname, item) ? "page" : undefined}
+            >
+              <Icon aria-hidden />
+              {item.label}
+              {item.href === "/admin/cozinha" && hasPermission("comandas.entregar") && <KitchenReadyCount />}
+            </Link>
+          );
+        })}
+        <Drawer
           open={moreOpen}
           onOpenChange={setMoreOpen}
           trigger={
@@ -281,26 +272,22 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           description="Acesse os demais módulos disponíveis para o seu perfil."
         >
           <nav className="admin-more-nav" aria-label="Outros módulos administrativos">
-            {moreItems.length ? (
-              moreItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <Link
-                    href={item.href}
-                    key={item.href}
-                    aria-current={isAdminNavActive(pathname, item) ? "page" : undefined}
-                    onClick={() => setMoreOpen(false)}
-                  >
-                    <Icon aria-hidden />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })
-            ) : (
-              <p className="muted">Seu perfil não possui outros módulos disponíveis.</p>
-            )}
+            {moreItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  href={item.href}
+                  key={item.href}
+                  aria-current={isAdminNavActive(pathname, item) ? "page" : undefined}
+                  onClick={() => setMoreOpen(false)}
+                >
+                  <Icon aria-hidden />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
           </nav>
-        </Drawer>}
+        </Drawer>
       </nav>
     </div>
   );

@@ -1,21 +1,22 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { DiningTable } from "@/types/attendance";
-import { OpenTabDialog } from "./table-list-page";
+import { OpenTabDialog, TableListPage } from "./table-list-page";
 
-const mocks = vi.hoisted(() => ({ open: vi.fn(), push: vi.fn() }));
+const mocks = vi.hoisted(() => ({ open: vi.fn(), tables: vi.fn(), push: vi.fn(), role: "garcom", canManage: false }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/features/auth/auth-provider", () => ({
   useAuth: () => ({
-    user: { nivel: "garcom" },
+    user: { nivel: mocks.role },
     hasPermission: (permission: string) =>
-      ["mesas.listar", "comandas.abrir", "comandas.listar"].includes(permission),
+      (mocks.canManage && permission === "mesas.gerenciar") || ["mesas.listar", "comandas.abrir", "comandas.listar"].includes(permission),
   }),
 }));
 vi.mock("@/services/attendance-service", () => ({
-  attendanceService: { open: mocks.open },
+  attendanceService: { open: mocks.open, tables: mocks.tables },
 }));
+vi.mock("./attendance-connection", () => ({ AttendanceConnection: () => null }));
 
 const mesa: DiningTable = {
   id: "12",
@@ -26,11 +27,17 @@ const mesa: DiningTable = {
   comanda_id: null,
 };
 
+beforeEach(() => {
+  mocks.role = "garcom";
+  mocks.canManage = false;
+  mocks.open.mockReset().mockResolvedValue({ id: "42" });
+  mocks.tables.mockReset().mockResolvedValue({ items: [mesa] });
+});
+
 it.each([
   { typed: "  Ana  ", expected: "Ana" },
   { typed: "", expected: null },
 ])("abre mesa para garçom com nome do cliente igual a $expected", async ({ typed, expected }) => {
-  mocks.open.mockReset().mockResolvedValue({ id: "42" });
   const client = new QueryClient();
   const onClose = vi.fn();
   render(
@@ -50,4 +57,20 @@ it.each([
     mesa_id: "12",
     cliente_nome: expected,
   });
+});
+
+it.each([
+  { role: "admin", canManage: true },
+  { role: "garcom", canManage: false },
+])("usa a mesma grade e abertura rápida para $role", async ({ role, canManage }) => {
+  Object.assign(mocks, { role, canManage });
+  render(<QueryClientProvider client={new QueryClient()}><TableListPage /></QueryClientProvider>);
+
+  expect(screen.getByRole("searchbox", { name: "Buscar mesa" })).toBeInTheDocument();
+  const table = await screen.findByRole("button", { name: "Mesa 12 · Livre" });
+  expect(table).toHaveClass("attendance-table");
+  expect(Boolean(screen.queryByRole("button", { name: "Editar mesa 12" }))).toBe(canManage);
+  fireEvent.click(table);
+  expect(screen.getByRole("heading", { name: "Abrir mesa 12" })).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Nome do cliente" })).not.toBeRequired();
 });

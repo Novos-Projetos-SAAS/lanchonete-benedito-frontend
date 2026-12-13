@@ -17,12 +17,10 @@ import { buildConsumptionItem, consumptionCategories, isMenuAdditionalAvailable,
 import { ActionError, definitiveRejection, QueryPanel, useAttendanceAction } from "./attendance-shared";
 import styles from "./attendance-styles";
 import { useAuth } from "@/features/auth/auth-provider";
-import { isWaiter } from "@/features/auth/waiter";
 import { attemptScope, readAttempt, saveAttempt, clearAttempt, launchAttempt } from "./operation-attempt";
 
 export function TabLaunch({ tab, onOrderSent }: { tab: ConsumptionTab; onOrderSent: (id: string) => void }) {
   const action = useAttendanceAction();
-  const menu = useQuery({ queryKey: queryKeys.menu, queryFn: publicService.menu });
   const [search, setSearch] = useState("");
   const [productId, setProductId] = useState("");
   const [breadId, setBreadId] = useState("");
@@ -34,11 +32,15 @@ export function TabLaunch({ tab, onOrderSent }: { tab: ConsumptionTab; onOrderSe
   const [orderNotes, setOrderNotes] = useState("");
   const [items, setItems] = useState<ConsumptionDraft[]>([]);
   const { user } = useAuth();
-  const waiter = isWaiter(user);
   const scope = attemptScope(user?.id, "launch", tab.id);
   const [attempt, setAttempt] = useState<LaunchTabInput | null>(() => readAttempt(scope, launchAttempt));
   const [confirmed, setConfirmed] = useState("");
   const [reviewing, setReviewing] = useState(false);
+  const menu = useQuery({
+    queryKey: queryKeys.menu,
+    queryFn: publicService.menu,
+    enabled: tab.status === "ABERTA" && !attempt,
+  });
   const products = consumptionCategories(menu.data ?? []).flatMap(category => category.produtos);
   const categories = consumptionCategories(menu.data ?? [], search);
   const selected = products.find((product) => product.id === productId);
@@ -72,13 +74,13 @@ export function TabLaunch({ tab, onOrderSent }: { tab: ConsumptionTab; onOrderSe
     void action.run(() => attendanceService.launch(tab.id, body), (result) => {
       clearAttempt(scope, body.chave); setAttempt(null); setItems([]); setOrderNotes(""); choose("");
       setReviewing(false);
-      setConfirmed(waiter ? `Pedido #${result.pedido_id} enviado à cozinha.` : `Pedido #${result.pedido_id} registrado. Valor confirmado: ${formatCurrency(result.total_pedido)}.`);
+      setConfirmed(`Pedido #${result.pedido_id} enviado à cozinha.`);
       onOrderSent(result.pedido_id);
     }, (cause) => { if (definitiveRejection(cause)) { clearAttempt(scope, body.chave); setAttempt(null); } });
   }
+  if (tab.status !== "ABERTA" && !attempt) return null;
   const productName = selected && formatOrderItemLabel({ nome: selected.nome, categoria_nome_snapshot: selectedCategory, tipo_produto_snapshot: selected.tipo });
-  const editor = selected && <form className={waiter ? styles.form : `${styles.form} ${styles.productEditor}`} onSubmit={add}>
-        {!waiter && <h3>Configurar {productName}</h3>}
+  const editor = selected && <form className={styles.form} onSubmit={add}>
         {selected.tipo === "PIZZA" && <PizzaChoice product={selected} products={products} value={pizzaChoice}
           onChange={(choice) => { setPizzaChoice(choice); setPizzaError(""); }} disabled={locked} error={pizzaError} />}
         {breads.length > 0 && <Field label="Item" htmlFor="attendance-bread" required><Select id="attendance-bread" value={breadId} onChange={(e) => setBreadId(e.target.value)} required disabled={locked}><option value="">Escolha o item</option>{breads.map((bread) => <option value={bread.id} key={bread.id}>{bread.nome} · +{formatCurrency(bread.acrescimo)}</option>)}</Select></Field>}
@@ -88,11 +90,10 @@ export function TabLaunch({ tab, onOrderSent }: { tab: ConsumptionTab; onOrderSe
         })}
         <Field label="Quantidade" htmlFor="attendance-quantity" required><Input id="attendance-quantity" type="number" min={1} max={50} required value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} disabled={locked} /></Field>
         <Field label="Observações do item" htmlFor="attendance-item-notes"><Textarea id="attendance-item-notes" maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} disabled={locked} /></Field>
-        {waiter && <ActionError message={action.error} />}
-        <Button type="submit" variant={waiter ? "primary" : "secondary"} disabled={locked || items.length >= 30}>{waiter ? "Adicionar ao pedido" : "Adicionar ao lançamento"}</Button>
+        <ActionError message={action.error} />
+        <Button type="submit" disabled={locked || items.length >= 30}>Adicionar ao pedido</Button>
       </form>;
   const orderForm = <form className={styles.form} onSubmit={launch}>
-      {!waiter && <h3>Itens do lançamento ({items.length}/30)</h3>}
       {!items.length && !attempt && <p className="muted">Nenhum item adicionado.</p>}
       {items.map((item) => <div className={styles.line} key={item.key}>
         <div><strong>{item.quantidade}× {item.name}</strong><p className="muted">{item.description || "Configuração padrão"}</p>{item.observacoes && <small>{item.observacoes}</small>}</div>
@@ -101,16 +102,13 @@ export function TabLaunch({ tab, onOrderSent }: { tab: ConsumptionTab; onOrderSe
       <Field label="Observações do pedido" htmlFor="attendance-order-notes"><Textarea id="attendance-order-notes" maxLength={500} value={orderNotes} onChange={(e) => setOrderNotes(e.target.value)} disabled={locked} /></Field>
       {(!attempt || items.length > 0) && <strong className={styles.total}>Estimativa: {estimate}</strong>}
       {attempt && <p role="status">Envio não confirmado ({attempt.itens.length} itens). Confira os pedidos existentes. Reenvie apenas esta mesma tentativa, inclusive após recarregar a página.</p>}
-      {!waiter && confirmed && <p role="status">{confirmed}</p>}
       <ActionError message={action.error} />
-      <Button type="submit" disabled={!attempt && (!items.length || tab.status !== "ABERTA")} loading={action.saving}>{attempt ? "Repetir envio" : waiter ? "Enviar à cozinha" : "Registrar lançamento"}</Button>
+      <Button type="submit" disabled={!attempt && (!items.length || tab.status !== "ABERTA")} loading={action.saving}>{attempt ? "Repetir envio" : "Enviar à cozinha"}</Button>
     </form>;
-  if (waiter && tab.status !== "ABERTA" && !attempt) return null;
   return <Card className={styles.stack}>
-    <h2>{waiter ? "Novo pedido" : "Lançar consumo"}</h2>
-    {!waiter && <p className="muted">Selecione os produtos. Depois de enviar à cozinha, você escolhe se quer imprimir.</p>}
-    {waiter && <div role="status" className={confirmed ? "waiter-confirmation" : "sr-only"}>{confirmed}</div>}
-    {(!waiter || !attempt) && <QueryPanel pending={menu.isPending} failed={menu.isError} retry={() => void menu.refetch()}>
+    <h2>Novo pedido</h2>
+    <div role="status" className={confirmed ? styles.confirmation : "sr-only"}>{confirmed}</div>
+    {!attempt && <QueryPanel pending={menu.isPending} failed={menu.isError} retry={() => void menu.refetch()}>
       <Field label="Buscar produto" htmlFor="attendance-search"><Input id="attendance-search" placeholder="Produto ou categoria" value={search} onChange={(e) => setSearch(e.target.value)} disabled={locked} /></Field>
       {!categories.length ? <EmptyState compact title="Nenhum produto disponível" description="Confira o cardápio ou a busca." /> : <div className={styles.productList} role="region" aria-label="Produtos por categoria" tabIndex={0}>
         {categories.map(category => <section key={category.id} className={styles.productCategory} aria-label={category.nome}>
@@ -120,14 +118,10 @@ export function TabLaunch({ tab, onOrderSent }: { tab: ConsumptionTab; onOrderSe
           </ul>
         </section>)}
       </div>}
-      {waiter
-        ? selected && <Dialog open onOpenChange={(open) => { if (!open) choose(""); }} title={productName || "Configurar produto"}>{editor}</Dialog>
-        : editor}
+      {selected && <Dialog open onOpenChange={(open) => { if (!open) choose(""); }} title={productName || "Configurar produto"}>{editor}</Dialog>}
     </QueryPanel>}
-    {waiter ? <>
-      {attempt && !reviewing && <p className={styles.notice}>Há um envio pendente de confirmação nesta comanda.</p>}
-      {(items.length > 0 || attempt) && <Button full onClick={() => setReviewing(true)}>{attempt ? "Revisar envio pendente" : `Revisar pedido · ${itemCount} ${itemCount === 1 ? "item" : "itens"} · ${estimate}`}</Button>}
-      {reviewing && <Dialog open onOpenChange={(open) => { if (!open && !action.saving) setReviewing(false); }} title="Revisar pedido" description={tab.mesa_numero ? `Mesa ${tab.mesa_numero} · Comanda #${tab.id}` : `Comanda #${tab.id}`}>{orderForm}</Dialog>}
-    </> : orderForm}
+    {attempt && !reviewing && <p className={styles.notice}>Há um envio pendente de confirmação nesta comanda.</p>}
+    {(items.length > 0 || attempt) && <Button full onClick={() => setReviewing(true)}>{attempt ? "Revisar envio pendente" : `Revisar pedido · ${itemCount} ${itemCount === 1 ? "item" : "itens"} · ${estimate}`}</Button>}
+    {reviewing && <Dialog open onOpenChange={(open) => { if (!open && !action.saving) setReviewing(false); }} title="Revisar pedido" description={tab.mesa_numero ? `Mesa ${tab.mesa_numero} · Comanda #${tab.id}` : `Comanda #${tab.id}`}>{orderForm}</Dialog>}
   </Card>;
 }

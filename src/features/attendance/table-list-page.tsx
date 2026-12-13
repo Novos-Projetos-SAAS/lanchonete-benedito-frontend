@@ -5,19 +5,17 @@ import { ArrowRight, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Select } from "@/components/ui";
+import { Button, Dialog, EmptyState, Field, Input, PageHeader, Select } from "@/components/ui";
 import { useAuth } from "@/features/auth/auth-provider";
-import { isWaiter } from "@/features/auth/waiter";
 import { attendanceService } from "@/services/attendance-service";
 import type { DiningTable, OpenTabInput, TableState } from "@/types/attendance";
-import { ActionError, AttendancePager, definitiveRejection, QueryPanel, StateTag, tableLabels, useAttendanceAction } from "./attendance-shared";
+import { ActionError, AttendancePager, definitiveRejection, QueryPanel, tableLabels, useAttendanceAction } from "./attendance-shared";
 import styles from "./attendance-styles";
 import { AttendanceConnection } from "./attendance-connection";
 
 export function OpenTabDialog({ mesa, onClose }: { mesa?: DiningTable; onClose: () => void }) {
   const router = useRouter();
-  const { hasPermission, user } = useAuth();
-  const quickOpen = Boolean(mesa && isWaiter(user));
+  const { hasPermission } = useAuth();
   const action = useAttendanceAction();
   const [name, setName] = useState("");
   const canChooseTable = hasPermission("mesas.listar");
@@ -37,9 +35,9 @@ export function OpenTabDialog({ mesa, onClose }: { mesa?: DiningTable; onClose: 
       if (hasPermission("comandas.listar")) router.push(`/admin/comandas/${row.id}`);
     }, (cause) => { if (definitiveRejection(cause)) setAttempt(null); });
   }
-  return <Dialog open onOpenChange={(open) => { if (!open && !action.saving && !attempt) onClose(); }} title={mesa ? `Abrir mesa ${mesa.numero}` : "Nova comanda"} description={quickOpen ? "Uma comanda será aberta para lançar o pedido desta mesa." : "O pagamento será realizado em uma etapa posterior."}>
+  return <Dialog open onOpenChange={(open) => { if (!open && !action.saving && !attempt) onClose(); }} title={mesa ? `Abrir mesa ${mesa.numero}` : "Nova comanda"} description={mesa ? "Uma comanda será aberta para lançar o pedido desta mesa." : "O pagamento será realizado em uma etapa posterior."}>
     <form className={styles.form} onSubmit={submit}>
-      {mesa ? (!quickOpen && <p className={styles.notice}>Atendimento na mesa {mesa.numero}{mesa.nome ? ` · ${mesa.nome}` : ""}</p>) : <>
+      {!mesa && <>
         <Field label="Tipo de atendimento" htmlFor="tab-mode" required><Select id="tab-mode" required value={mode} disabled={action.saving || !!attempt} onChange={(e) => { setMode(e.target.value as typeof mode); setTableId(""); setTablePage(1); }}><option value="">Selecione o tipo</option>{canChooseTable && <option value="mesa">Mesa</option>}<option value="balcao">Balcão / individual</option></Select></Field>
         {mode === "mesa" && <QueryPanel pending={tables.isPending} failed={tables.isError} retry={() => void tables.refetch()}>
           <div className={styles.selection}>
@@ -61,7 +59,7 @@ export function OpenTabDialog({ mesa, onClose }: { mesa?: DiningTable; onClose: 
       </Field>
       {attempt && <p role="status">Envio não confirmado. Tente novamente sem alterar os dados ou sair desta tela, para evitar duplicidade.</p>}
       <ActionError message={action.error} />
-      <div className={styles.formActions}><Button type="button" variant="secondary" onClick={onClose} disabled={action.saving || !!attempt}>Voltar</Button><Button type="submit" loading={action.saving} disabled={!attempt && (!mode || (mode === "mesa" && !tableId) || (mode === "balcao" && !name.trim()))}>{attempt ? "Repetir envio" : quickOpen ? "Abrir mesa" : "Abrir comanda"}</Button></div>
+      <div className={styles.formActions}><Button type="button" variant="secondary" onClick={onClose} disabled={action.saving || !!attempt}>Voltar</Button><Button type="submit" loading={action.saving} disabled={!attempt && (!mode || (mode === "mesa" && !tableId) || (mode === "balcao" && !name.trim()))}>{attempt ? "Repetir envio" : mesa ? "Abrir mesa" : "Abrir comanda"}</Button></div>
     </form>
   </Dialog>;
 }
@@ -91,8 +89,10 @@ function EditTableDialog({ mesa, onClose }: { mesa: DiningTable | null; onClose:
 }
 
 export function TableListPage() {
-  const { hasPermission, user } = useAuth();
-  const waiter = isWaiter(user);
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission("mesas.gerenciar");
+  const canOpen = hasPermission("comandas.abrir");
+  const canViewTab = hasPermission("comandas.listar");
   const [page, setPage] = useState(1);
   const [state, setState] = useState<TableState | "">("");
   const [search, setSearch] = useState("");
@@ -100,37 +100,36 @@ export function TableListPage() {
   const [editing, setEditing] = useState<DiningTable | null | undefined>(undefined);
   const [opening, setOpening] = useState<DiningTable | null>(null);
   const query = useQuery({ queryKey: ["attendance", "tables", page, state, term], queryFn: () => attendanceService.tables(page, state, term), refetchInterval: 15000 });
-  return <div className={`${styles.workspace}${waiter ? " waiter-workspace" : ""}`}>
-    <PageHeader eyebrow={waiter ? undefined : "Atendimento"} title="Mesas" actions={hasPermission("mesas.gerenciar") && <Button onClick={() => setEditing(null)}>Nova mesa</Button>} />
+  return <div className={styles.workspace}>
+    <PageHeader title="Mesas" actions={canManage && <Button onClick={() => setEditing(null)}>Nova mesa</Button>} />
     <AttendanceConnection />
-    {waiter && <Field label="Buscar mesa" htmlFor="table-search"><Input id="table-search" type="search" maxLength={100} placeholder="Número ou nome da mesa" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></Field>}
-    <div className={waiter ? "waiter-filters" : styles.toolbar}>
+    <Field label="Buscar mesa" htmlFor="table-search"><Input id="table-search" type="search" maxLength={100} placeholder="Número ou nome da mesa" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></Field>
+    <div className={styles.filters}>
       <Field label="Situação" htmlFor="table-state"><Select id="table-state" value={state} onChange={(e) => { setState(e.target.value as TableState | ""); setPage(1); }}><option value="">Todas</option>{Object.entries(tableLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Select></Field>
-      <Button variant="secondary" onClick={() => void query.refetch()}>{waiter && <RefreshCw aria-hidden />}Atualizar</Button>
-      {!waiter && hasPermission("comandas.listar") && <Button asChild variant="secondary"><Link href="/admin/comandas">Comandas</Link></Button>}
+      <Button variant="secondary" onClick={() => void query.refetch()}><RefreshCw aria-hidden />Atualizar</Button>
     </div>
     <QueryPanel pending={query.isPending} failed={query.isError} retry={() => void query.refetch()}>
-      {!query.data?.items.length ? <EmptyState title="Nenhuma mesa encontrada" description={waiter ? "Confira o número ou altere o filtro." : "Cadastre uma mesa ou altere o filtro."} /> : waiter && !hasPermission("mesas.gerenciar") ? <div className="waiter-table-grid">
+      {!query.data?.items.length ? <EmptyState title="Nenhuma mesa encontrada" description="Confira o número ou altere o filtro." /> : <div className="attendance-table-grid">
         {query.data.items.map((mesa) => {
+          const name = mesa.nome === `Mesa ${mesa.numero}` ? null : mesa.nome;
+          const situation = tableLabels[mesa.situacao];
+          const tileProps = {
+            className: "attendance-table",
+            "data-state": mesa.situacao,
+            "aria-label": [`Mesa ${mesa.numero}`, name, situation].filter(Boolean).join(" · "),
+          };
           const content = <>
-            <span className="waiter-table-name">Mesa <strong>{mesa.numero}</strong></span>
-            {mesa.nome && mesa.nome !== `Mesa ${mesa.numero}` && <small>{mesa.nome}</small>}
-            <span className="waiter-table-state">{tableLabels[mesa.situacao]}</span>
+            <span className="attendance-table-name">Mesa <strong>{mesa.numero}</strong></span>
+            {name && <small>{name}</small>}
+            <span className="attendance-table-state">{situation}</span>
           </>;
-          if (mesa.comanda_id && hasPermission("comandas.listar")) {
-            return <Link key={mesa.id} className="waiter-table" data-state={mesa.situacao} href={`/admin/comandas/${mesa.comanda_id}`}>{content}<ArrowRight aria-hidden /></Link>;
-          }
-          return <button key={mesa.id} className="waiter-table" data-state={mesa.situacao} disabled={mesa.situacao !== "LIVRE" || !hasPermission("comandas.abrir")} onClick={() => setOpening(mesa)}>{content}</button>;
+          return <div className="attendance-table-entry" key={mesa.id}>
+            {mesa.comanda_id && canViewTab
+              ? <Link {...tileProps} href={`/admin/comandas/${mesa.comanda_id}`}>{content}<ArrowRight aria-hidden /></Link>
+              : <button {...tileProps} type="button" disabled={mesa.situacao !== "LIVRE" || !canOpen} onClick={() => setOpening(mesa)}>{content}</button>}
+            {canManage && <Button size="sm" variant="secondary" aria-label={`Editar mesa ${mesa.numero}`} onClick={() => setEditing(mesa)}>Editar</Button>}
+          </div>;
         })}
-      </div> : <div className={styles.grid}>
-        {query.data.items.map((mesa) => <Card key={mesa.id} className={styles.tableCard} data-state={mesa.situacao}>
-          <StateTag state={mesa.situacao} /><h2>Mesa {mesa.numero}</h2>{mesa.nome && mesa.nome !== `Mesa ${mesa.numero}` && <p>{mesa.nome}</p>}
-          <div className={styles.actions}>
-            {mesa.situacao === "LIVRE" && hasPermission("comandas.abrir") && <Button size="sm" onClick={() => setOpening(mesa)}>Abrir comanda</Button>}
-            {mesa.comanda_id && hasPermission("comandas.listar") && <Button asChild size="sm"><Link href={`/admin/comandas/${mesa.comanda_id}`}>Ver comanda #{mesa.comanda_id}</Link></Button>}
-            {hasPermission("mesas.gerenciar") && <Button size="sm" variant="secondary" onClick={() => setEditing(mesa)}>Editar</Button>}
-          </div>
-        </Card>)}
       </div>}
       <AttendancePager pagination={query.data?.pagination} onPage={setPage} />
     </QueryPanel>

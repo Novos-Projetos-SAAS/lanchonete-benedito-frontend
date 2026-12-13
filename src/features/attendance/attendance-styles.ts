@@ -1,16 +1,15 @@
 // Classes globais com namespace: funcionam no painel e nos portais Radix.
 export default {
   workspace: "attendance-workspace",
+  filters: "attendance-filters",
   toolbar: "attendance-toolbar",
   actions: "attendance-actions",
   grid: "attendance-grid",
-  tableCard: "attendance-table-card",
   stateTag: "attendance-state-tag",
   total: "attendance-total",
   form: "attendance-form",
   stack: "attendance-stack",
   error: "attendance-error",
-  split: "attendance-split",
   line: "attendance-line",
   notice: "attendance-notice",
   productList: "attendance-product-list",
@@ -25,5 +24,5 @@ export default {
   summaryHeader: "attendance-summary-header",
   selection: "attendance-selection",
   connection: "attendance-connection",
-  productEditor: "attendance-product-editor",
+  confirmation: "attendance-confirmation",
 } as const;
