@@ -1,7 +1,13 @@
 import type { NextConfig } from "next";
 import { resolveApiConnection } from "./src/lib/api-url";
 
-const apiConnection = resolveApiConnection(process.env.NEXT_PUBLIC_API_URL || "http://localhost:3333/api/v1", process.env.NEXT_PUBLIC_SITE_URL);
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+const apiConnection = resolveApiConnection(
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3333/api/v1",
+  siteUrl,
+  process.env.NEXT_PUBLIC_API_SAME_ORIGIN === "true",
+);
+const siteHost = siteUrl && URL.canParse(siteUrl) ? new URL(siteUrl).hostname : undefined;
 
 function monitoredPolicy() {
   const development = process.env.NODE_ENV === "development";
@@ -32,7 +38,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   devIndicators: false,
-  allowedDevOrigins: ["127.0.0.1"],
+  allowedDevOrigins: ["127.0.0.1", ...(siteHost?.endsWith(".trycloudflare.com") ? [siteHost] : [])],
   // Preserva /socket.io/ no handshake do Engine.IO.
   skipTrailingSlashRedirect: apiConnection.rewrites.length > 0,
   async rewrites() {

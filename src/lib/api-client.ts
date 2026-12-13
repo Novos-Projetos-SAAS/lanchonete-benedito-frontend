@@ -2,7 +2,11 @@ import type { ErrorEnvelope, SuccessEnvelope } from "@/types/api";
 import { resolveApiConnection } from "./api-url";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:3333/api/v1").replace(/\/$/, "");
-const { apiBase: API_REQUEST_BASE } = resolveApiConnection(API_URL, process.env.NEXT_PUBLIC_SITE_URL);
+const { apiBase: API_REQUEST_BASE } = resolveApiConnection(
+  API_URL,
+  process.env.NEXT_PUBLIC_SITE_URL,
+  process.env.NEXT_PUBLIC_API_SAME_ORIGIN === "true",
+);
 const DEFAULT_TIMEOUT = 15_000;
 export const SESSION_EXPIRED_EVENT = "lanchonete-benedito:session-expired";
 

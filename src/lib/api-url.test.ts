@@ -19,10 +19,20 @@ describe("API no túnel de homologação", () => {
   it.each(["http://localhost:3000", "https://castro-pires.example.com", undefined])("preserva conexão atual fora do túnel: %s", (origin) => {
     expect(resolveApiConnection(api, origin)).toEqual({ apiBase: api, rewrites: [] });
   });
+  it.each(["http://localhost:3000", "https://benedito-homologacao.vercel.app"])("mantém API e Socket.IO na origem com o proxy ativado: %s", (origin) => {
+    const backend = "https://benedito-homologacao.onrender.com";
+    expect(resolveApiConnection(`${backend}/api/v1`, origin, true)).toEqual({
+      apiBase: "/api/v1",
+      rewrites: [
+        { source: "/api/v1/:path*", destination: `${backend}/api/v1/:path*` },
+        { source: "/socket.io/:path*", destination: `${backend}/socket.io/:path*/` },
+      ],
+    });
+  });
   it("não cria um proxy recursivo se API e frontend já usam a mesma origem", () => {
-    expect(resolveApiConnection(`${site}/api/v1`, site).rewrites).toEqual([]);
+    expect(resolveApiConnection(`${site}/api/v1`, site, true).rewrites).toEqual([]);
   });
   it.each(["https://user:secret@example.invalid/api/v1", "javascript:alert(1)", "/api/v1"])("não cria proxy com destino inválido ou relativo %s", (target) => {
-    expect(resolveApiConnection(target, site).rewrites).toEqual([]);
+    expect(resolveApiConnection(target, site, true).rewrites).toEqual([]);
   });
 });

@@ -13,6 +13,16 @@ Use a versão do Node em .nvmrc e o npm. No PowerShell, execute npm ci, copie .e
 
 As rotas públicas ficam em src/app/(public). Login, pedidos, catálogo, balcão, impressão e relatórios ficam em src/app/admin. src/features concentra as telas e src/services consome a API.
 
+## Homologação no iPhone
+
+Use a branch de homologação nos dois repositórios e configure `DATABASE_URL_TEST` no `.env` do backend. O comando de homologação valida a identidade do banco antes de iniciar.
+
+1. Em um terminal, rode `cloudflared tunnel --url http://127.0.0.1:3000` e copie a URL HTTPS `trycloudflare.com` exibida.
+2. No PowerShell, rode `$env:HOMOLOGACAO_SITE_URL = 'https://SEU-TUNEL.trycloudflare.com'` e depois `npm run homologacao` em cada repositório, em terminais separados.
+3. No iPhone, abra `/admin/login` na URL do túnel, entre com a conta de homologação e recarregue o painel. Confira também a renovação da sessão após expirar o cookie de acesso.
+
+O túnel aponta para o frontend local, que encaminha a API e o Socket.IO para o backend local. Feche o túnel ao terminar.
+
 ## Validação
 
 npm run lint, npm run typecheck, npm test e npm run build. Após o build, use npm start. npm run icons:generate recria favicon e ícones PWA.
