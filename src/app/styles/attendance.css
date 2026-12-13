@@ -6,7 +6,13 @@
 .attendance-toolbar > :first-child { min-width: min(100%, 13rem); }
 .attendance-toolbar > .field { flex: 0 1 14rem; }
 .attendance-toolbar > .button { flex-shrink: 0; }
-.attendance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .9rem; }
+.attendance-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: .9rem; }
+@media (min-width: 48rem) {
+  .attendance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 80rem) {
+  .attendance-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .attendance-state-tag { border: 1px solid var(--border); padding: .18rem .55rem; border-radius: 999px; font-size: .82rem; font-weight: 700; color: var(--text-muted); background: var(--surface-muted); }
 .attendance-state-tag[data-state="LIVRE"], .attendance-state-tag[data-state="ABERTA"], .attendance-state-tag[data-state="PAGA"] { background: #e8f5eb; color: #185e32; border-color: #a9d4b5; }
 .attendance-state-tag[data-state="OCUPADA"] { background: var(--brand-soft); color: var(--brand-hover); border-color: var(--brand); }
@@ -54,7 +60,6 @@
   .attendance-toolbar > :first-child { width: 100%; }
   .attendance-toolbar > .field { flex: 1 1 100%; }
   .attendance-form-actions > .button { flex: 1 1 auto; }
-  .attendance-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%, 12rem), 1fr)); }
   .admin-shell--workspace .card.attendance-stack, .admin-shell--workspace .card.attendance-form { padding: .85rem; }
   .attendance-summary-header { flex-direction: column; }
 }
@@ -183,7 +188,7 @@
 .attendance-tab small { color: var(--text-muted); }
 .attendance-tab-total { justify-items: end; text-align: right; }
 
-.attendance-stage-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+.attendance-stage-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
 .attendance-stage-filters .button { padding-inline: .35rem; white-space: normal; }
 .attendance-stage-filters .button[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand); color: var(--text); }
 .attendance-grid .card[data-state="PRONTO_PARA_RETIRADA"] { border-top: 3px solid #25803d; }

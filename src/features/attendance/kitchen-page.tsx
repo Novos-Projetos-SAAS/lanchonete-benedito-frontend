@@ -17,10 +17,9 @@ import { KitchenPrintTag } from "./kitchen-print";
 import styles from "./attendance-styles";
 
 const stageFilters = [
-  [readyToServe, "Prontos"],
-  ["EM_PREPARO", "Em preparo"],
   ["PENDENTE", "Na fila"],
-  ["", "Todos"],
+  ["EM_PREPARO", "Em preparo"],
+  [readyToServe, "Prontos"],
 ] as const;
 
 function KitchenCard({ order, canProduce, canDeliver, onDelivered }: {
@@ -52,7 +51,7 @@ export function KitchenPage() {
   const canProduce = hasPermission("comandas.producao");
   const canDeliver = hasPermission("comandas.entregar");
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<KitchenStatus | "">(canDeliver && !canProduce ? readyToServe : "");
+  const [status, setStatus] = useState<KitchenStatus>(canDeliver && !canProduce ? readyToServe : "PENDENTE");
   const [confirmation, setConfirmation] = useState("");
   const query = useQuery({
     queryKey: kitchenQueryKey(page, status),
@@ -61,7 +60,7 @@ export function KitchenPage() {
       ["NA_FILA", "IMPRIMINDO", "ERRO_RETENTATIVA"].includes(impressao_cozinha),
     ) ? 5000 : 15000,
   });
-  function selectStage(stage: KitchenStatus | "") {
+  function selectStage(stage: KitchenStatus) {
     setStatus(stage);
     setPage(1);
     setConfirmation("");
