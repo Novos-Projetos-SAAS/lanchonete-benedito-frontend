@@ -4,13 +4,15 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { DiningTable } from "@/types/attendance";
 import { OpenTabDialog, TableListPage } from "./table-list-page";
 
-const mocks = vi.hoisted(() => ({ open: vi.fn(), tables: vi.fn(), push: vi.fn(), role: "garcom", canManage: false }));
+const mocks = vi.hoisted(() => ({ open: vi.fn(), tables: vi.fn(), push: vi.fn(), role: "garcom", canManage: false, canViewTab: true }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/features/auth/auth-provider", () => ({
   useAuth: () => ({
     user: { nivel: mocks.role },
     hasPermission: (permission: string) =>
-      (mocks.canManage && permission === "mesas.gerenciar") || ["mesas.listar", "comandas.abrir", "comandas.listar"].includes(permission),
+      (mocks.canManage && permission === "mesas.gerenciar") ||
+      (mocks.canViewTab && permission === "comandas.listar") ||
+      ["mesas.listar", "comandas.abrir"].includes(permission),
   }),
 }));
 vi.mock("@/services/attendance-service", () => ({
@@ -26,12 +28,26 @@ const mesa: DiningTable = {
   situacao: "LIVRE",
   comanda_id: null,
 };
+const longTableName = "Varanda coberta perto da entrada principal, lado da janela";
+const occupied: DiningTable = {
+  ...mesa,
+  id: "2",
+  numero: "2",
+  nome: longTableName,
+  situacao: "OCUPADA",
+  comanda_id: "3",
+  comanda_total: "0.00",
+};
 
 beforeEach(() => {
   mocks.role = "garcom";
   mocks.canManage = false;
+  mocks.canViewTab = true;
   mocks.open.mockReset().mockResolvedValue({ id: "42" });
-  mocks.tables.mockReset().mockResolvedValue({ items: [mesa] });
+  mocks.tables.mockReset().mockResolvedValue({
+    items: [occupied, mesa],
+    pagination: { page: 1, total_pages: 1, total: 2, limit: 20 },
+  });
 });
 
 it.each([
@@ -42,7 +58,7 @@ it.each([
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={client}>
-      <OpenTabDialog mesa={mesa} onClose={onClose} />
+      <OpenTabDialog target={mesa} onClose={onClose} />
     </QueryClientProvider>,
   );
 
@@ -66,11 +82,51 @@ it.each([
   Object.assign(mocks, { role, canManage });
   render(<QueryClientProvider client={new QueryClient()}><TableListPage /></QueryClientProvider>);
 
-  expect(screen.getByRole("searchbox", { name: "Buscar mesa" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Buscar mesa" }));
+  expect(screen.getByRole("searchbox", { name: "Buscar mesa" })).toBeVisible();
   const table = await screen.findByRole("button", { name: "Mesa 12 · Livre" });
   expect(table).toHaveClass("attendance-table");
   expect(Boolean(screen.queryByRole("button", { name: "Editar mesa 12" }))).toBe(canManage);
   fireEvent.click(table);
   expect(screen.getByRole("heading", { name: "Abrir mesa 12" })).toBeInTheDocument();
   expect(screen.getByRole("textbox", { name: "Nome do cliente" })).not.toBeRequired();
+});
+
+it("exibe o total da mesa ocupada e abre o balcão diretamente", async () => {
+  render(<QueryClientProvider client={new QueryClient()}><TableListPage /></QueryClientProvider>);
+
+  const link = await screen.findByRole("link", { name: /Mesa 02.*Comanda #3.*R\$\s*0,00/ });
+  expect(link).toHaveAttribute("href", "/admin/comandas/3");
+  expect(screen.getByText("2 de 2 mesas cadastradas")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Balcão.*Venda direta/ }));
+  expect(screen.getByRole("heading", { name: "Abrir comanda de balcão" })).toBeInTheDocument();
+  const name = screen.getByRole("textbox", { name: "Nome do cliente" });
+  expect(name).toBeRequired();
+  fireEvent.change(name, { target: { value: "Cliente balcão" } });
+  fireEvent.click(screen.getByRole("button", { name: "Abrir comanda" }));
+  await waitFor(() => expect(mocks.open).toHaveBeenCalledExactlyOnceWith({
+    chave: expect.any(String),
+    mesa_id: null,
+    cliente_nome: "Cliente balcão",
+  }));
+});
+
+it("limita o nome opcional no formulário e resume nomes antigos no cartão", async () => {
+  mocks.canManage = true;
+  render(<QueryClientProvider client={new QueryClient()}><TableListPage /></QueryClientProvider>);
+
+  const name = await screen.findByText(`${longTableName.slice(0, 49)}…`);
+  expect(name).toHaveClass("attendance-table-custom-name");
+  expect(name).toHaveAttribute("title", longTableName);
+  fireEvent.click(screen.getByRole("button", { name: "Editar mesa 02" }));
+  expect(screen.getByRole("textbox", { name: "Nome opcional" })).toHaveAttribute("maxlength", "50");
+});
+
+it("oculta o total de quem pode consultar a mesa mas não a comanda", async () => {
+  mocks.canViewTab = false;
+  render(<QueryClientProvider client={new QueryClient()}><TableListPage /></QueryClientProvider>);
+
+  expect(await screen.findByRole("button", { name: /Mesa 02.*Ocupada/ })).toBeDisabled();
+  expect(screen.queryByText("Comanda #3")).not.toBeInTheDocument();
+  expect(screen.queryByText(/R\$\s*0,00/)).not.toBeInTheDocument();
 });

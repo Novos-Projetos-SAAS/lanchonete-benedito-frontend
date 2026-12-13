@@ -12,6 +12,7 @@ export interface DiningTable {
   ativo: boolean;
   situacao: TableState;
   comanda_id: BigIntId | null;
+  comanda_total?: Money | null;
 }
 export interface ConsumptionTab {
   id: BigIntId;

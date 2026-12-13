@@ -2,7 +2,7 @@
 .attendance-workspace :is(.button, .input, .select) { min-height: 2.75rem; }
 .attendance-workspace :is(input, select, textarea) { font-size: 1rem; }
 .attendance-toolbar, .attendance-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
-.attendance-toolbar { align-items: end; padding: .85rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; }
+.attendance-toolbar { align-items: end; padding: .85rem 1rem; background: var(--surface); border-radius: .75rem; }
 .attendance-toolbar > :first-child { min-width: min(100%, 13rem); }
 .attendance-toolbar > .field { flex: 0 1 14rem; }
 .attendance-toolbar > .button { flex-shrink: 0; }
@@ -22,7 +22,7 @@
 .attendance-error { color: #9e2020; font-weight: 600; overflow-wrap: anywhere; }
 .attendance-line { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .5rem; padding-block: .65rem; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .attendance-line:last-child { border-bottom: 0; }
-.attendance-notice { padding: .8rem; border-radius: .5rem; border: 1px solid var(--border); background: var(--surface-muted); color: var(--text-muted); }
+.attendance-notice { padding: .8rem; border-radius: .5rem; background: var(--surface-muted); color: var(--text-muted); }
 
 .attendance-statement { white-space: pre-wrap; overflow-wrap: anywhere; font: .85rem/1.6 monospace; padding: 1rem; border: 1px solid var(--border); border-radius: .5rem; max-height: 50vh; overflow: auto; }
 
@@ -60,7 +60,7 @@
 }
 
 /* Cardápio de consumo: uma linha por produto, sem altura fixa de botão. */
-.attendance-product-list { min-width: 0; max-height: 28rem; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: .65rem; }
+.attendance-product-list { min-width: 0; max-height: 28rem; overflow-y: auto; overscroll-behavior: contain; border-radius: .65rem; }
 .attendance-product-category + .attendance-product-category { border-top: 1px solid var(--border); }
 .attendance-product-category-title { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin: 0; padding: .65rem .85rem; font-size: .9rem; font-weight: 800; color: var(--text); background: var(--surface-muted); border-bottom: 1px solid var(--border); }
 .attendance-product-category-title small { color: var(--text-muted); font-weight: 600; }
@@ -77,42 +77,93 @@
 
 .attendance-filters { display: flex; align-items: end; gap: .5rem; }
 .attendance-filters .field { flex: 1; min-width: 0; }
-.attendance-table-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+.attendance-tables {
+  --table-free-ink: #185e32;
+  --table-occupied-ink: #704500;
+  min-width: 0;
+  border-radius: .85rem;
+  background: var(--surface);
+}
+.attendance-tables-header { display: grid; gap: .65rem; padding: .75rem 1rem 1rem; }
+.attendance-tables-heading, .attendance-tables-controls, .attendance-tables-summary {
+  display: flex;
+  align-items: center;
   gap: .5rem;
 }
+.attendance-tables-heading, .attendance-tables-summary { justify-content: space-between; }
+.attendance-tables-heading h1 {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.2;
+}
+.attendance-tables-heading h1 svg { width: 1.2rem; height: 1.2rem; color: var(--text-muted); }
+.attendance-tables-tools { display: flex; gap: .5rem; }
+.attendance-tables .icon-button { width: 2.75rem; height: 2.75rem; flex: none; border: 0; }
+.attendance-tables-tools .icon-button { background: transparent; }
+.attendance-tables .icon-button svg { width: 1rem; height: 1rem; }
+.attendance-tables-controls .select { flex: 1 1 0; min-width: 0; max-width: 16rem; }
+.attendance-tables-controls .button { flex: 0 0 auto; }
+.attendance-tables-summary {
+  flex-wrap: wrap;
+  padding: .55rem 1rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: .8rem;
+}
+.attendance-tables-legend, .attendance-tables-legend > span { display: inline-flex; align-items: center; gap: .35rem; }
+.attendance-tables-legend { gap: .65rem; }
+.attendance-tables-legend > span::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: var(--legend-dot); }
+.attendance-tables-legend [data-state="LIVRE"] { --legend-dot: var(--table-free-ink); }
+.attendance-tables-legend [data-state="OCUPADA"] { --legend-dot: var(--table-occupied-ink); }
+.attendance-tables-content { display: grid; gap: .75rem; padding: 1rem; }
+.attendance-table-grid:empty { display: none; }
+.attendance-table-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  gap: .75rem;
+}
 
-.attendance-table-entry { display: grid; grid-template-rows: 1fr auto; gap: .25rem; min-width: 0; }
+.attendance-table-entry { display: grid; position: relative; min-width: 0; }
 .attendance-table {
   --table-surface: var(--surface-muted);
   --table-ink: var(--text);
-  --table-border: var(--border);
-  position: relative;
   display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: .3rem;
+  grid-template-rows: auto 1fr;
+  gap: .55rem;
   min-width: 0;
-  min-height: 6.25rem;
-  padding: .65rem;
-  border: 1px solid var(--table-border);
-  border-radius: .7rem;
+  min-height: 9.65rem;
+  padding: .7rem;
+  border: 0;
+  border-radius: .8rem;
   background: var(--table-surface);
   color: var(--table-ink);
   text-align: left;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.attendance-table[data-state="LIVRE"] { --table-surface: #e8f5eb; --table-ink: #185e32; --table-border: #b4d8be; }
-.attendance-table[data-state="OCUPADA"] { --table-surface: #fff0d5; --table-ink: #704500; --table-border: #e7c783; }
-.attendance-table[data-state="FECHANDO"] { --table-surface: #e8f1fb; --table-ink: #234d76; --table-border: #b8cde4; }
+.attendance-table[data-state="LIVRE"] { --table-surface: #e8f5eb; --table-ink: var(--table-free-ink); }
+.attendance-table[data-state="OCUPADA"] { --table-surface: #fff0d5; --table-ink: var(--table-occupied-ink); }
+.attendance-table[data-state="FECHANDO"] { --table-surface: #e8f1fb; --table-ink: #234d76; }
+.attendance-table--counter {
+  --table-surface: var(--brand-soft);
+  --table-ink: var(--brand-hover);
+}
 .attendance-table:disabled { opacity: .75; }
+.attendance-table:is(a, button:enabled) { cursor: pointer; }
 .attendance-table:is(a, button:enabled):active { box-shadow: inset 0 0 0 2px currentColor; }
-.attendance-table-name { font-size: .78rem; font-weight: 650; }
-.attendance-table-name strong { display: block; font-size: 1.35rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.attendance-table-state { font-size: .8rem; font-weight: 750; }
-.attendance-table svg { position: absolute; right: .45rem; bottom: .45rem; width: 1rem; height: 1rem; }
+.attendance-table:focus-visible, .attendance-table-edit:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.attendance-table-eyebrow, .attendance-table-state { font-size: .75rem; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+.attendance-table-detail { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: .25rem; min-width: 0; text-align: center; }
+.attendance-table-detail svg { width: 1.1rem; height: 1.1rem; }
+.attendance-table-number { font-size: 1.65rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.attendance-table-tab { display: inline-flex; align-items: center; gap: .25rem; font-size: .8rem; }
+.attendance-table-tab svg { width: .8rem; height: .8rem; flex: none; }
+.attendance-table-custom-name { display: block; max-width: 100%; overflow: hidden; font-size: .8rem; text-overflow: ellipsis; white-space: nowrap; }
+.attendance-table-total { font-size: .95rem; font-variant-numeric: tabular-nums; }
+.attendance-table-edit { position: absolute; top: .35rem; right: .35rem; background: var(--surface); }
 
 .attendance-tab-list { display: grid; gap: .5rem; }
 .attendance-tab {
@@ -122,7 +173,6 @@
   gap: .75rem;
   min-height: 4rem;
   padding: .65rem .8rem;
-  border: 1px solid var(--border);
   border-radius: .7rem;
   background: var(--surface);
   color: var(--text);
@@ -151,6 +201,7 @@
 }
 
 @media (max-width: 480px) {
-  .attendance-table-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .attendance-table-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .attendance-tables-controls .button { padding-inline: .65rem; }
   .attendance-product-list { max-height: 40dvh; }
 }

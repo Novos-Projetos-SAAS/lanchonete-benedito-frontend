@@ -140,7 +140,6 @@
     position: static;
     min-width: 0;
     padding: 1.25rem;
-    border: 1px solid var(--border);
     border-radius: var(--order-radius);
     box-shadow: var(--order-card-shadow);
 }
@@ -275,7 +274,6 @@
   .cart-item.card {
   min-width: 0;
   padding: clamp(1rem, 3vw, 1.5rem);
-  border: 1px solid var(--border);
   border-radius: var(--order-radius);
   background: #fff;
   box-shadow: var(--order-card-shadow);
@@ -350,7 +348,6 @@
   gap: 0;
   min-width: 0;
   padding: clamp(1rem, 3vw, 1.5rem);
-  border: 1px solid #171817;
   border-radius: 1.75rem;
   background: #171817;
   color: #fff;

@@ -49,7 +49,6 @@
 .counter-card {
     position: relative;
     overflow: hidden;
-    border: 1px solid #dbc28a;
     border-radius: 0.35rem;
     background: #fffdf8;
     box-shadow: 10px 10px 0 rgb(173 50 38 / 10%);
@@ -1187,7 +1186,7 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
     min-height: 0;
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     border-radius: var(--menu-radius);
     background: var(--surface);
     box-shadow: 0 3px 12px rgb(41 37 34 / 4%);

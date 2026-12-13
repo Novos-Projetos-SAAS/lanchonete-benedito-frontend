@@ -115,7 +115,6 @@
 .site-shell :is(.cart-item, .recent-order-card, .confirmation-ticket, .tracking-card, .tracking-search > .card) {
     min-width: 0;
     padding: clamp(1rem, 3vw, 1.5rem);
-    border: 1px solid var(--border);
     border-radius: var(--order-radius);
     background: var(--surface);
     box-shadow: var(--order-card-shadow);
@@ -167,7 +166,6 @@
 .site-shell :is(.recent-orders-page, main.centered-page:has(> .state a[href="/acompanhar"])) > .state {
     width: 100%;
     padding: clamp(1.5rem, 5vw, 2.5rem) 1rem;
-    border: 1px solid var(--border);
     border-radius: var(--order-radius);
     background: var(--surface);
 }

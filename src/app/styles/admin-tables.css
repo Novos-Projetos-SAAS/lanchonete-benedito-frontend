@@ -31,7 +31,6 @@
     .admin-shell--workspace .responsive-table,
     .admin-shell--workspace .report-preview .report-table-wrap {
         min-width: 0;
-        border: 1px solid var(--admin-list-line);
         border-radius: 0.85rem;
         background: var(--admin-list-surface);
         box-shadow: 0 5px 20px rgb(50 45 38 / 3%);
@@ -241,7 +240,6 @@
     .admin-shell--workspace .responsive-table__mobile .data-card,
     .admin-shell--workspace .report-mobile-list article {
         overflow: visible;
-        border: 1px solid var(--admin-list-line);
         border-radius: 0.75rem;
         background: #fff;
         box-shadow: none;
