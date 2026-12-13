@@ -49,7 +49,16 @@ export function OpenTabDialog({ mesa, onClose }: { mesa?: DiningTable; onClose: 
           </div>
         </QueryPanel>}
       </>}
-      {!quickOpen && <Field label="Nome do cliente" htmlFor="tab-customer" required={mode === "balcao"}><Input id="tab-customer" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required={mode === "balcao"} disabled={action.saving || !!attempt} /></Field>}
+      <Field label="Nome do cliente" htmlFor="tab-customer" required={mode === "balcao"}>
+        <Input
+          id="tab-customer"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={120}
+          required={mode === "balcao"}
+          disabled={action.saving || !!attempt}
+        />
+      </Field>
       {attempt && <p role="status">Envio não confirmado. Tente novamente sem alterar os dados ou sair desta tela, para evitar duplicidade.</p>}
       <ActionError message={action.error} />
       <div className={styles.formActions}><Button type="button" variant="secondary" onClick={onClose} disabled={action.saving || !!attempt}>Voltar</Button><Button type="submit" loading={action.saving} disabled={!attempt && (!mode || (mode === "mesa" && !tableId) || (mode === "balcao" && !name.trim()))}>{attempt ? "Repetir envio" : quickOpen ? "Abrir mesa" : "Abrir comanda"}</Button></div>
