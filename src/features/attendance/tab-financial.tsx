@@ -2,7 +2,7 @@
 
 import { formatOrderItemLabel, formatOrderItemOptionLabel } from "@/lib/order-item-label";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Card, Dialog, Field, Input, Select } from "@/components/ui";
 import { useAuth } from "@/features/auth/auth-provider";
@@ -12,14 +12,15 @@ import { STORE_NAME } from "@/lib/brand";
 import { attendanceService } from "@/services/attendance-service";
 import type { ConsumptionTab, TabCloseInput, TabStatement } from "@/types/attendance";
 import { ActionError, definitiveRejection, QueryPanel, useAttendanceAction } from "./attendance-shared";
-import { checkPayments, splitAmounts, type PaymentDraft } from "./payment-rules";
+import { checkPayments, parsePaymentCents, splitAmounts, type PaymentDraft } from "./payment-rules";
 import { localOrderLabel } from "./kitchen-rules";
 import styles from "./attendance-styles";
 import { attemptScope, readAttempt, saveAttempt, clearAttempt, closeAttempt, refundAttempt } from "./operation-attempt";
 import { ThermalDownload } from "@/components/shared/thermal-download";
 
 const currency = (cents: number) => formatCurrency(centsToMoney(cents));
-const draft = (amount = ""): PaymentDraft => ({ key: crypto.randomUUID(), method: "", amount, tendered: "" });
+const paymentInputValue = (value: string) => value.replace(".", ",");
+const draft = (amount = ""): PaymentDraft => ({ key: crypto.randomUUID(), method: "", amount: paymentInputValue(amount), tendered: "" });
 
 function statementText(data: TabStatement) {
   const { comanda, pedidos, fechamento } = data;
@@ -114,24 +115,35 @@ function StatementDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () =>
 }
 
 function CloseDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () => void }) {
+  const formId = useId();
   const total = moneyToCents(tab.total);
   const { user } = useAuth();
   const scope = attemptScope(user?.id, "close", tab.id);
   const [attempt, setAttempt] = useState<TabCloseInput | null>(() => readAttempt(scope, closeAttempt));
-  const [rows, setRows] = useState<PaymentDraft[]>(() => attempt ? attempt.pagamentos.map((payment, index) => ({ key: String(index), method: payment.metodo_pagamento_id, amount: payment.valor, tendered: payment.valor_entregue ?? "" })) : [draft(tab.total)]);
+  const [rows, setRows] = useState<PaymentDraft[]>(() => attempt ? attempt.pagamentos.map((payment, index) => ({
+    key: String(index),
+    method: payment.metodo_pagamento_id,
+    amount: paymentInputValue(payment.valor),
+    tendered: paymentInputValue(payment.valor_entregue ?? ""),
+  })) : [draft(tab.total)]);
   const [people, setPeople] = useState(2);
+  const [splitOpen, setSplitOpen] = useState(false);
   const [confirmed, setConfirmed] = useState(!!attempt);
   const methods = useQuery({ queryKey: ["attendance", "payment-methods"], queryFn: attendanceService.paymentMethods });
   const action = useAttendanceAction();
   const result = checkPayments(total, rows, methods.data ?? []);
   const locked = action.saving || !!attempt;
+  const remaining = total - result.allocated;
+  const canDivide = Number.isInteger(people) && people >= 1 && people <= 20 && total >= people;
+  const canConfirm = result.valid && !methods.isError && !methods.isFetching;
+
   function patch(key: string, change: Partial<PaymentDraft>) {
     setConfirmed(false);
     setRows((current) => current.map((row) => row.key === key ? { ...row, ...change } : row));
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (action.saving || (!attempt && (!result.valid || !confirmed || methods.isError || methods.isFetching))) return;
+    if (action.saving || (!attempt && (!canConfirm || !confirmed))) return;
     const input = attempt ?? { chave: crypto.randomUUID(), versao: tab.versao, pagamentos: result.payments };
     if (!saveAttempt(scope, input)) { action.setError("Não foi possível preservar a tentativa neste navegador. Confira o extrato antes de continuar."); return; }
     setAttempt(input);
@@ -140,33 +152,85 @@ function CloseDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () => voi
       if (definitiveRejection(cause)) { clearAttempt(scope, input.chave); setAttempt(null); setConfirmed(false); }
     });
   }
-  return <Dialog open onOpenChange={(open) => { if (!open && !action.saving) onClose(); }} title={`Receber comanda #${tab.id}`} description="Registre apenas valores que já recebeu e conferiu. Esta operação não inicia uma cobrança Pix ou cartão.">
-    <form className={styles.form} onSubmit={submit}>
-      <strong className={styles.total}>Total: {formatCurrency(tab.total)}</strong>
+  function divide() {
+    setRows(splitAmounts(total, people).map((amount) => draft(centsToMoney(amount))));
+    setConfirmed(false);
+    setSplitOpen(false);
+  }
+  return <Dialog
+    open
+    onOpenChange={(open) => { if (!open && !action.saving) onClose(); }}
+    title={`Receber comanda #${tab.id}`}
+    description="Registre os pagamentos já recebidos do cliente."
+    footer={<div className="attendance-receipt-footer">
+      <Button type="button" variant="secondary" disabled={action.saving} onClick={onClose}>Voltar</Button>
+      <Button type="submit" form={formId} loading={action.saving} disabled={!attempt && (!canConfirm || !confirmed)}>
+        {attempt && !action.saving ? "Repetir confirmação" : "Registrar e fechar"}
+      </Button>
+    </div>}
+  >
+    <form id={formId} className={styles.form} onSubmit={submit}>
+      <div className="attendance-receipt-total">
+        <span>Total da comanda</span>
+        <strong className={styles.total}>{formatCurrency(tab.total)}</strong>
+      </div>
       <QueryPanel pending={methods.isPending && !attempt} failed={methods.isError && !attempt} retry={() => void methods.refetch()}>
-        <div className={styles.actions}>
-          <Field label="Dividir entre pessoas" htmlFor="tab-people"><Input id="tab-people" type="number" min={1} max={20} step={1} value={people} onChange={(e) => setPeople(Number(e.target.value))} disabled={locked} /></Field>
-          <Button type="button" variant="secondary" disabled={locked || !Number.isInteger(people) || people < 1 || people > 20 || total < people} onClick={() => { setRows(splitAmounts(total, people).map((amount) => draft(centsToMoney(amount)))); setConfirmed(false); }}>Dividir total</Button>
-        </div>
         {rows.map((row, index) => {
           const method = methods.data?.find((m) => m.id === row.method);
-          return <Card key={row.key} className={styles.form}>
-            <strong>Recebimento {index + 1}</strong>
-            <Field label="Forma de pagamento" htmlFor={`method-${row.key}`} required><Select id={`method-${row.key}`} value={row.method} required disabled={locked} onChange={(e) => patch(row.key, { method: e.target.value, tendered: "" })}><option value="">Selecione</option>{methods.data?.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</Select></Field>
-            <Field label="Valor da conta (R$)" htmlFor={`amount-${row.key}`} required><Input id={`amount-${row.key}`} inputMode="decimal" maxLength={14} value={row.amount} required disabled={locked} onChange={(e) => patch(row.key, { amount: e.target.value })} /></Field>
-            {method?.codigo === "DINHEIRO" && <Field label="Dinheiro entregue (R$, opcional)" htmlFor={`tendered-${row.key}`}><Input id={`tendered-${row.key}`} inputMode="decimal" maxLength={14} value={row.tendered} disabled={locked} onChange={(e) => patch(row.key, { tendered: e.target.value })} /></Field>}
-            <Button type="button" variant="secondary" disabled={locked || rows.length === 1} onClick={() => { setRows((current) => current.filter((r) => r.key !== row.key)); setConfirmed(false); }}>Remover recebimento</Button>
-          </Card>;
+          const amount = parsePaymentCents(row.amount);
+          const tendered = parsePaymentCents(row.tendered);
+          const invalidAmount = Boolean(row.amount.trim() && (amount === null || amount <= 0));
+          const invalidTendered = Boolean(row.tendered.trim() && (tendered === null || (amount !== null && tendered < amount)));
+          return <div key={row.key} className="attendance-receipt-entry">
+            {rows.length > 1 && <div className="attendance-receipt-entry-heading">
+              <strong>Pagamento {index + 1}</strong>
+              <Button type="button" size="sm" variant="ghost" aria-label={`Remover pagamento ${index + 1}`} disabled={locked} onClick={() => {
+                setRows((current) => current.filter((r) => r.key !== row.key));
+                setConfirmed(false);
+              }}>Remover</Button>
+            </div>}
+            <div className="attendance-receipt-fields">
+              <Field label="Forma de pagamento" htmlFor={`method-${row.key}`} required>
+                <Select id={`method-${row.key}`} value={row.method} required disabled={locked} onChange={(e) => patch(row.key, { method: e.target.value, tendered: "" })}>
+                  <option value="">Selecione</option>
+                  {methods.data?.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+                </Select>
+              </Field>
+              <Field label="Valor do pagamento (R$)" htmlFor={`amount-${row.key}`} required error={invalidAmount ? "Informe um valor maior que zero." : undefined}>
+                <Input id={`amount-${row.key}`} inputMode="decimal" maxLength={14} value={row.amount} required disabled={locked} onChange={(e) => patch(row.key, { amount: e.target.value })} />
+              </Field>
+              {method?.codigo === "DINHEIRO" && <div className="attendance-receipt-cash">
+                <Field label="Dinheiro entregue (R$)" htmlFor={`tendered-${row.key}`} hint="Preencha se precisar calcular o troco." error={invalidTendered ? "Informe o dinheiro entregue, igual ou maior que o pagamento." : undefined}>
+                  <Input id={`tendered-${row.key}`} inputMode="decimal" maxLength={14} value={row.tendered} disabled={locked} onChange={(e) => patch(row.key, { tendered: e.target.value })} />
+                </Field>
+              </div>}
+            </div>
+          </div>;
         })}
-        <Button type="button" variant="secondary" disabled={locked || rows.length >= 20} onClick={() => { setRows((current) => [...current, draft(centsToMoney(Math.max(0, total - result.allocated)))]); setConfirmed(false); }}>Adicionar recebimento</Button>
+        {!attempt && <>
+          <div className={styles.actions}>
+            <Button type="button" variant="secondary" disabled={locked || rows.length >= 20} onClick={() => {
+              setRows((current) => [...current, draft(remaining > 0 ? centsToMoney(remaining) : "")]);
+              setConfirmed(false);
+            }}>Adicionar pagamento</Button>
+            <Button type="button" variant="ghost" disabled={locked} aria-expanded={splitOpen} aria-controls={`${formId}-split`} onClick={() => setSplitOpen((open) => !open)}>Dividir conta</Button>
+          </div>
+          <div id={`${formId}-split`} hidden={!splitOpen}>
+            <div className="attendance-receipt-split">
+              <Field label="Número de pessoas" htmlFor="tab-people">
+                <Input id="tab-people" type="number" min={1} max={20} step={1} value={people} onChange={(e) => setPeople(Number(e.target.value))} disabled={locked} />
+              </Field>
+              <Button type="button" variant="secondary" disabled={locked || !canDivide} onClick={divide}>Dividir em partes iguais</Button>
+            </div>
+          </div>
+        </>}
       </QueryPanel>
-      <div className={styles.line}><span>Valor aplicado à conta</span><strong>{currency(result.allocated)}</strong></div>
-      <div className={styles.line}><span>{result.allocated > total ? "Excedente" : "Saldo pendente"}</span><strong>{currency(Math.abs(total - result.allocated))}</strong></div>
-      <div className={styles.line}><span>Troco total</span><strong>{currency(result.change)}</strong></div>
-      <label className={styles.checkbox}><input type="checkbox" checked={confirmed} disabled={locked} onChange={(e) => setConfirmed(e.target.checked)} /> Confirmo que os valores foram recebidos e o troco conferido.</label>
+      <div className="attendance-receipt-balance" role="status">
+        {remaining !== 0 && <div><span>{remaining > 0 ? "Falta registrar" : "Valor excedente"}</span><strong>{currency(Math.abs(remaining))}</strong></div>}
+        {result.change > 0 && <div><span>Troco a devolver</span><strong>{currency(result.change)}</strong></div>}
+      </div>
+      <label className={styles.checkbox}><input type="checkbox" checked={confirmed} disabled={locked || !canConfirm} onChange={(e) => setConfirmed(e.target.checked)} /> Recebi os pagamentos e conferi o troco, se houver.</label>
       <ActionError message={action.error} />
-      <Button type="submit" loading={action.saving} disabled={!attempt && (!result.valid || !confirmed || methods.isError || methods.isFetching)}>{attempt && !action.saving ? "Repetir confirmação" : "Registrar recebimento e fechar"}</Button>
-      <Button type="button" variant="secondary" disabled={action.saving} onClick={onClose}>Voltar e consultar comanda</Button>
     </form>
   </Dialog>;
 }
