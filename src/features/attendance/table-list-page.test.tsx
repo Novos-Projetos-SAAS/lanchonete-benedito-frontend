@@ -75,6 +75,32 @@ it.each([
   });
 });
 
+it("mostra o spinner durante o envio e reutiliza a tentativa depois de uma falha", async () => {
+  const pending = Promise.withResolvers<{ id: string }>();
+  mocks.open.mockImplementationOnce(() => pending.promise);
+  const onClose = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><OpenTabDialog target={mesa} onClose={onClose} /></QueryClientProvider>);
+
+  const open = screen.getByRole("button", { name: "Abrir mesa" });
+  fireEvent.click(open);
+
+  expect(open).toBeDisabled();
+  expect(open).toHaveAttribute("aria-busy", "true");
+  expect(open.querySelector(".spin")).not.toBeNull();
+  expect(screen.queryByText(/Envio não confirmado/i)).not.toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  const firstAttempt = mocks.open.mock.calls[0][0];
+
+  pending.reject(new Error("Conexão interrompida"));
+  const retry = await screen.findByRole("button", { name: "Repetir envio" });
+  expect(retry).toBeEnabled();
+  fireEvent.click(retry);
+
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(mocks.open).toHaveBeenCalledTimes(2);
+  expect(mocks.open).toHaveBeenNthCalledWith(2, firstAttempt);
+});
+
 it.each([
   { role: "admin", canManage: true },
   { role: "garcom", canManage: false },

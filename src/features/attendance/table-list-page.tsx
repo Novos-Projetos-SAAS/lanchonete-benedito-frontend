@@ -63,9 +63,13 @@ export function OpenTabDialog({ target, onClose }: { target?: TabTarget; onClose
           disabled={action.saving || !!attempt}
         />
       </Field>
-      {attempt && <p role="status">Envio não confirmado. Tente novamente sem alterar os dados ou sair desta tela, para evitar duplicidade.</p>}
       <ActionError message={action.error} />
-      <div className={styles.formActions}><Button type="button" variant="secondary" onClick={onClose} disabled={action.saving || !!attempt}>Voltar</Button><Button type="submit" loading={action.saving} disabled={!attempt && (!mode || (mode === "mesa" && !tableId) || (mode === "balcao" && !name.trim()))}>{attempt ? "Repetir envio" : mesa ? "Abrir mesa" : "Abrir comanda"}</Button></div>
+      <div className={styles.formActions}>
+        <Button type="button" variant="secondary" onClick={onClose} disabled={action.saving || !!attempt}>Voltar</Button>
+        <Button type="submit" loading={action.saving} disabled={!attempt && (!mode || (mode === "mesa" && !tableId) || (mode === "balcao" && !name.trim()))}>
+          {attempt && !action.saving ? "Repetir envio" : mesa ? "Abrir mesa" : "Abrir comanda"}
+        </Button>
+      </div>
     </form>
   </Dialog>;
 }

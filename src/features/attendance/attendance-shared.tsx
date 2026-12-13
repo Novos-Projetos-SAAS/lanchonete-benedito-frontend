@@ -50,7 +50,7 @@ export function useAttendanceAction() {
       if (cause instanceof ApiError && cause.status === 409) await client.invalidateQueries({ queryKey: ["attendance"] });
     } finally { busy.current = false; setSaving(false); }
   }
-  return { saving, error, setError, run };
+  return { saving, error: saving ? "" : error, setError, run };
 }
 
 export function definitiveRejection(cause: unknown) {

@@ -101,9 +101,8 @@ export function TabLaunch({ tab, onOrderSent }: { tab: ConsumptionTab; onOrderSe
       </div>)}
       <Field label="Observações do pedido" htmlFor="attendance-order-notes"><Textarea id="attendance-order-notes" maxLength={500} value={orderNotes} onChange={(e) => setOrderNotes(e.target.value)} disabled={locked} /></Field>
       {(!attempt || items.length > 0) && <strong className={styles.total}>Estimativa: {estimate}</strong>}
-      {attempt && <p role="status">Envio não confirmado ({attempt.itens.length} itens). Confira os pedidos existentes. Reenvie apenas esta mesma tentativa, inclusive após recarregar a página.</p>}
       <ActionError message={action.error} />
-      <Button type="submit" disabled={!attempt && (!items.length || tab.status !== "ABERTA")} loading={action.saving}>{attempt ? "Repetir envio" : "Enviar à cozinha"}</Button>
+      <Button type="submit" disabled={!attempt && (!items.length || tab.status !== "ABERTA")} loading={action.saving}>{attempt && !action.saving ? "Repetir envio" : "Enviar à cozinha"}</Button>
     </form>;
   return <Card className={styles.stack}>
     <h2>Novo pedido</h2>
@@ -120,7 +119,6 @@ export function TabLaunch({ tab, onOrderSent }: { tab: ConsumptionTab; onOrderSe
       </div>}
       {selected && <Dialog open onOpenChange={(open) => { if (!open) choose(""); }} title={productName || "Configurar produto"}>{editor}</Dialog>}
     </QueryPanel>}
-    {attempt && !reviewing && <p className={styles.notice}>Há um envio pendente de confirmação nesta comanda.</p>}
     {(items.length > 0 || attempt) && <Button full onClick={() => setReviewing(true)}>{attempt ? "Revisar envio pendente" : `Revisar pedido · ${itemCount} ${itemCount === 1 ? "item" : "itens"} · ${estimate}`}</Button>}
     {reviewing && <Dialog open onOpenChange={(open) => { if (!open && !action.saving) setReviewing(false); }} title="Revisar pedido" description={tab.mesa_numero ? `Mesa ${tab.mesa_numero} · Comanda #${tab.id}` : `Comanda #${tab.id}`}>{orderForm}</Dialog>}
   </Card>;

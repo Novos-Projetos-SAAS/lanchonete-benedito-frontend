@@ -46,7 +46,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     return <Slot className={cn(buttonVariants({ variant, size, full }), className)} ref={ref} aria-disabled={disabled || loading || undefined}>{children}</Slot>;
   }
   return (
-    <button className={cn(buttonVariants({ variant, size, full }), className)} ref={ref} disabled={disabled || loading} {...props}>
+    <button className={cn(buttonVariants({ variant, size, full }), className)} ref={ref} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>
       {loading && <LoaderCircle className="spin" aria-hidden />}
       {children}
     </button>
