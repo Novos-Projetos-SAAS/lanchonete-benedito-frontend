@@ -5,6 +5,7 @@ import { formatOrderItemLabel, formatOrderItemOptionLabel } from "@/lib/order-it
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Card, Dialog, Field, Input, Select } from "@/components/ui";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/auth-provider";
 import { centsToMoney, formatCurrency, moneyToCents } from "@/lib/money";
 import { formatDateTime } from "@/lib/date";
@@ -15,7 +16,7 @@ import { ActionError, definitiveRejection, QueryPanel, useAttendanceAction } fro
 import { checkPayments, parsePaymentCents, splitAmounts, type PaymentDraft } from "./payment-rules";
 import { localOrderLabel } from "./kitchen-rules";
 import styles from "./attendance-styles";
-import { attemptScope, readAttempt, saveAttempt, clearAttempt, closeAttempt, refundAttempt } from "./operation-attempt";
+import { attemptScope, readAttempt, saveAttempt, clearAttempt, closeAttempt, refundAttempt, statementPrintAttempt } from "./operation-attempt";
 import { ThermalDownload } from "@/components/shared/thermal-download";
 
 const currency = (cents: number) => formatCurrency(centsToMoney(cents));
@@ -88,29 +89,45 @@ function RefundDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () => vo
 }
 
 function StatementDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () => void }) {
-  const [error, setError] = useState("");
+  const { user, hasPermission } = useAuth();
+  const { toast } = useToast();
+  const action = useAttendanceAction();
+  const [confirmingPrint, setConfirmingPrint] = useState(false);
+  const scope = attemptScope(user?.id, "statement-print", tab.id);
   const query = useQuery({ queryKey: ["attendance", "statement", tab.id], queryFn: () => attendanceService.statement(tab.id), staleTime: 0 });
-  function print(data: TabStatement) {
-    const popup = window.open("", "_blank", "width=460,height=720");
-    if (!popup) { setError("Permita a abertura de uma janela para imprimir."); return; }
-    popup.opener = null;
-    popup.document.title = `Comanda #${data.comanda.id}`;
-    const pre = popup.document.createElement("pre");
-    pre.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 monospace;margin:8px";
-    pre.textContent = statementText(data);
-    popup.document.body.replaceChildren(pre);
-    popup.focus(); popup.print();
+
+  function print() {
+    if (action.saving) return;
+    const attempt = readAttempt(scope, statementPrintAttempt) ?? { chave: crypto.randomUUID() };
+    if (!saveAttempt(scope, attempt)) {
+      action.setError("Não foi possível salvar a tentativa de impressão neste navegador.");
+      return;
+    }
+    void action.run(() => attendanceService.printStatement(tab.id, attempt.chave), (result) => {
+      clearAttempt(scope, attempt.chave);
+      setConfirmingPrint(false);
+      if (result.status === "FALHOU") toast({ tone: "error", title: "Falha na impressão do extrato" });
+      else if (result.status === "RESULTADO_INDETERMINADO") toast({ tone: "error", title: "Impressão sem confirmação. Confira a impressora." });
+      else toast({ tone: "success", title: result.status === "CONCLUIDA" ? "Extrato enviado à impressora" : "Extrato na fila de impressão" });
+    }, (cause) => { if (definitiveRejection(cause)) clearAttempt(scope, attempt.chave); });
   }
-  return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} title="Extrato da comanda">
+  return <Dialog open onOpenChange={(open) => { if (!open && !action.saving) onClose(); }} title="Extrato da comanda">
     <QueryPanel pending={query.isPending} failed={query.isError} retry={() => void query.refetch()}>
       {query.data && <div className={styles.stack}>
         <pre className={styles.statement}>{statementText(query.data)}</pre>
-        <ActionError message={error} />
         <ThermalDownload load={width => attendanceService.thermalPdf(tab.id, width)} filename={`comanda-${tab.id}`} disabled={query.isFetching} />
-        <Button onClick={() => print(query.data!)} disabled={query.isFetching}>Imprimir pelo navegador</Button>
+        {hasPermission("impressoes.solicitar") && <Button disabled={query.isFetching} onClick={() => { action.setError(""); setConfirmingPrint(true); }}>Imprimir na impressora</Button>}
         <Button variant="secondary" onClick={() => void query.refetch()}>Atualizar extrato</Button>
       </div>}
     </QueryPanel>
+    {confirmingPrint && <Dialog open onOpenChange={(open) => { if (!open && !action.saving) setConfirmingPrint(false); }}
+      title="Imprimir extrato?" description={`O extrato completo da comanda #${tab.id} será enviado à impressora configurada.`}
+      footer={<>
+        <Button type="button" variant="secondary" disabled={action.saving} onClick={() => setConfirmingPrint(false)}>Não</Button>
+        <Button type="button" loading={action.saving} onClick={print}>Sim</Button>
+      </>}>
+      <ActionError message={action.error} />
+    </Dialog>}
   </Dialog>;
 }
 

@@ -18,6 +18,8 @@ export const attendanceService = {
   paymentMethods: () => apiRequest<LocalPaymentMethod[]>(`${root}/comandas-metodos-pagamento`),
   thermalPdf: (id: string, width: "58" | "80") => apiRequest<Response>(`${tabPath(id)}/termico.pdf?largura=${width}`, { raw: true }),
   statement: (id: string) => apiRequest<TabStatement>(`${tabPath(id)}/extrato`),
+  printStatement: (id: string, chave: string) =>
+    post<{ id: string; status: string }>(`${tabPath(id)}/extrato/impressao`, { chave }),
   requestBill: (id: string, versao: number) => post<ConsumptionTab>(`${tabPath(id)}/solicitar-pagamento`, { versao }),
   reopen: (id: string, body: { versao: number; motivo: string }) => post<ConsumptionTab>(`${tabPath(id)}/reabrir`, body),
   refund: (id: string, body: { chave: string; versao: number; motivo: string; devolucao_confirmada: true }) => post<TabPaymentReceipt>(`${tabPath(id)}/estornar`, body),

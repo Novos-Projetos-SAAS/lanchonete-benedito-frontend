@@ -4,11 +4,12 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { ConsumptionTab } from "@/types/attendance";
 import { TabFinancial } from "./tab-financial";
 
-const mocks = vi.hoisted(() => ({ paymentMethods: vi.fn(), close: vi.fn() }));
+const mocks = vi.hoisted(() => ({ paymentMethods: vi.fn(), close: vi.fn(), statement: vi.fn(), printStatement: vi.fn(), toast: vi.fn() }));
 vi.mock("@/features/auth/auth-provider", () => ({
-  useAuth: () => ({ user: { id: "1" }, hasPermission: (permission: string) => permission === "comandas.fechar" }),
+  useAuth: () => ({ user: { id: "1" }, hasPermission: (permission: string) => ["comandas.fechar", "impressoes.solicitar"].includes(permission) }),
 }));
 vi.mock("@/services/attendance-service", () => ({ attendanceService: mocks }));
+vi.mock("@/components/ui/toast", () => ({ useToast: () => ({ toast: mocks.toast }) }));
 
 const tab: ConsumptionTab = {
   id: "18",
@@ -25,12 +26,15 @@ const tab: ConsumptionTab = {
 };
 
 beforeEach(() => {
-  localStorage.clear();
+  sessionStorage.clear();
   mocks.paymentMethods.mockReset().mockResolvedValue([
     { id: "1", codigo: "PIX", nome: "Pix" },
     { id: "2", codigo: "DINHEIRO", nome: "Dinheiro" },
   ]);
   mocks.close.mockReset().mockResolvedValue({ ...tab, status: "PAGA" });
+  mocks.statement.mockReset().mockResolvedValue({ comanda: tab, pedidos: [], fechamento: null });
+  mocks.printStatement.mockReset().mockResolvedValue({ id: "10", status: "PENDENTE" });
+  mocks.toast.mockClear();
 });
 
 async function openReceipt() {
@@ -74,4 +78,26 @@ it("mostra a divisão só quando solicitada e conserva todos os centavos", async
   expect(amounts.map((field) => field.value)).toEqual(["15,97", "15,97", "15,96"]);
   expect(modal.queryByRole("spinbutton", { name: "Número de pessoas" })).not.toBeInTheDocument();
   expect(modal.getByRole("button", { name: "Registrar e fechar" })).toBeDisabled();
+});
+
+it("só envia o extrato completo após Sim e repete com a mesma chave se houver uma falha", async () => {
+  mocks.printStatement.mockRejectedValueOnce(new Error("Conexão interrompida"));
+  render(<QueryClientProvider client={new QueryClient()}><TabFinancial tab={tab} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Ver extrato" }));
+  const print = await screen.findByRole("button", { name: "Imprimir na impressora" });
+
+  fireEvent.click(print);
+  fireEvent.click(screen.getByRole("button", { name: "Não" }));
+  expect(mocks.printStatement).not.toHaveBeenCalled();
+
+  fireEvent.click(print);
+  fireEvent.click(screen.getByRole("button", { name: "Sim" }));
+  await screen.findByRole("alert");
+  const [, chave] = mocks.printStatement.mock.calls[0];
+  fireEvent.click(screen.getByRole("button", { name: "Sim" }));
+
+  await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith({ tone: "success", title: "Extrato na fila de impressão" }));
+  expect(mocks.printStatement).toHaveBeenCalledTimes(2);
+  expect(mocks.printStatement).toHaveBeenNthCalledWith(1, tab.id, chave);
+  expect(mocks.printStatement).toHaveBeenNthCalledWith(2, tab.id, chave);
 });
