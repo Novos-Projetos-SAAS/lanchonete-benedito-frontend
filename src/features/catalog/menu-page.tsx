@@ -122,12 +122,12 @@ export function MenuPage() {
           <div className="menu-tools">
             <nav className="category-rail" aria-label="Categorias do cardápio">
               <button type="button" aria-current={category === "todos" ? "true" : undefined} onClick={() => selectCategory("todos")}>
-                <span className="category-item__image" aria-hidden="true"><CategoryImage /></span>
+                <span className="category-item__image" aria-hidden="true"><CategoryImage all /></span>
                 <span className="category-item__name">Todos</span>
               </button>
               {(menu.data || []).map((item) => (
                 <button type="button" key={item.id} aria-current={category === item.id ? "true" : undefined} onClick={() => selectCategory(item.id)}>
-                  <span className="category-item__image" aria-hidden="true"><CategoryImage /></span>
+                  <span className="category-item__image" aria-hidden="true"><CategoryImage name={item.nome} slug={item.slug} /></span>
                   <span className="category-item__name">{item.nome}</span>
                 </button>
               ))}
@@ -153,7 +153,7 @@ export function MenuPage() {
                 <div className="menu-sections">
                   {visibleCategories.map((item) => (
                     <section className="menu-category" id={`categoria-${item.id}`} key={item.id} aria-labelledby={`categoria-titulo-${item.id}`}>
-                      <header><div><h3 id={`categoria-titulo-${item.id}`}>{item.nome}</h3>{item.descricao && <p>{item.descricao}</p>}</div><span>{item.produtos?.length} {item.produtos?.length === 1 ? "item" : "itens"}</span></header>
+                      <header><div><h3 id={`categoria-titulo-${item.id}`} className="category-name-with-image"><CategoryImage name={item.nome} slug={item.slug} /><span>{item.nome}</span></h3>{item.descricao && <p>{item.descricao}</p>}</div><span>{item.produtos?.length} {item.produtos?.length === 1 ? "item" : "itens"}</span></header>
                       <div className="product-grid product-grid--menu">{item.produtos?.map((product) => <ProductCard key={product.id} product={product} menuReturnPath={returnPath} />)}</div>
                     </section>
                   ))}

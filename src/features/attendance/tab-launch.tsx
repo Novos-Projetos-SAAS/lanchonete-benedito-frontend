@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Card, Dialog, EmptyState, Field, Input, Select, Textarea } from "@/components/ui";
 import { PizzaChoice } from "@/components/shared/pizza-choice";
+import { CategoryImage } from "@/components/shared/category-image";
 import { availableBreadOptions } from "@/lib/order-rules";
 import { emptyPizzaSelection, pizzaSelectionFor } from "@/lib/pizza-selection";
 import { centsToMoney, formatCurrency } from "@/lib/money";
@@ -111,7 +112,7 @@ export function TabLaunch({ tab, onOrderSent }: { tab: ConsumptionTab; onOrderSe
       <Field label="Buscar produto" htmlFor="attendance-search"><Input id="attendance-search" placeholder="Produto ou categoria" value={search} onChange={(e) => setSearch(e.target.value)} disabled={locked} /></Field>
       {!categories.length ? <EmptyState compact title="Nenhum produto disponível" description="Confira o cardápio ou a busca." /> : <div className={styles.productList} role="region" aria-label="Produtos por categoria" tabIndex={0}>
         {categories.map(category => <section key={category.id} className={styles.productCategory} aria-label={category.nome}>
-          <h3 className={styles.productCategoryTitle}>{category.nome}<small>{category.produtos.length}</small></h3>
+          <h3 className={styles.productCategoryTitle}><span className="category-name-with-image"><CategoryImage name={category.nome} /><span>{category.nome}</span></span><small>{category.produtos.length}</small></h3>
           <ul className={styles.productRows}>
             {category.produtos.map(product => <li key={product.id}><button type="button" className={styles.productRow} aria-pressed={productId === product.id} disabled={locked || items.length >= 30} onClick={() => choose(product.id)}><strong>{product.nome}</strong><span>{formatCurrency(product.preco_base)}</span></button></li>)}
           </ul>
