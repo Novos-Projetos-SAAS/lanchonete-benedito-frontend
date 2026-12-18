@@ -5,6 +5,8 @@ const CATEGORY_IMAGES: Readonly<Record<string, string>> = Object.freeze({
   lanches: "lanches",
   "lanche artesanal": "lanches",
   "lanches artesanais": "lanches",
+  "lanche tradicional": "lanches",
+  "lanches tradicionais": "lanches",
   hamburguer: "lanches",
   hamburgueres: "lanches",
   "hamburguer artesanal": "lanches",
