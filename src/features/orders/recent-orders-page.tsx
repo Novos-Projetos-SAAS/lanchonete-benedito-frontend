@@ -1,8 +1,10 @@
 "use client";
 
+import { trackingInterval } from "./tracking-interval";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useQueries } from "@tanstack/react-query";
+import { queryOptions, useQueries } from "@tanstack/react-query";
 import { Clock3, RefreshCw, Trash2 } from "lucide-react";
 import { Button, Card, ConfirmDialog, EmptyState, PageHeader, Skeleton, StatusBadge } from "@/components/ui";
 import { formatDateTime } from "@/lib/date";
@@ -15,11 +17,11 @@ export function RecentOrdersPage() {
   // O histórico existe somente no navegador e é validado antes do uso.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { setReferences(readRecentOrders()); setLoaded(true); }, []);
-  const orders = useQueries({ queries: references.map((reference) => ({
+  const orders = useQueries({ queries: references.map((reference) => queryOptions({
     queryKey: ["recent-order", reference.code],
     queryFn: () => publicService.track(reference.code),
     retry: false,
-    refetchInterval: 30_000,
+    refetchInterval: (query) => trackingInterval(query.state.data),
   })) });
 
   function clearHistory() { clearRecentOrders(); setReferences([]); }

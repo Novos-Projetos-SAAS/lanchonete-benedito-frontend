@@ -16,6 +16,8 @@ import type { OrderStatus, PaymentStatus } from "@/types/domain";
 import { Button, Card, ConfirmDialog, CurrencyText, Dialog, EmptyState, ErrorState, Field, Input, PageHeader, PriceBreakdown, Select, Skeleton, StatusBadge } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { PermissionGate } from "@/components/shared/permission-gate";
+import { useDraftVersion } from "./use-draft-version";
+import { useAdminRealtime } from "./use-admin-realtime";
 import { useReprint } from "@/features/printing/use-reprint";
 
 const statusName: Record<OrderStatus, string> = {
@@ -40,15 +42,29 @@ export function OrderDetailPage() {
     staleTime: 0,
     gcTime: 0,
   });
-  const order = useQuery({ queryKey: queryKeys.order(params.id), queryFn: () => adminService.order(params.id) });
+  // Preserve the version reviewed by the operator until the draft is cleared.
+  const dirty = Boolean(nextStatus || payment || reason || paymentReason);
+  const editing = dirty || preview;
+  const { connected } = useAdminRealtime(!editing);
+  const order = useQuery({
+    queryKey: queryKeys.order(params.id),
+    queryFn: () => adminService.order(params.id),
+    enabled: (query) => !editing || !query.state.data,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      if (editing || status === "ENTREGUE" || status === "CANCELADO") return false;
+      return connected ? 60_000 : 30_000;
+    },
+  });
+  const draft = useDraftVersion(params.id, order.data?.versao, dirty);
   const refresh = async () => { await order.refetch(); await client.invalidateQueries({ queryKey: ["admin-orders"] }); };
   const mutation = useMutation({
     mutationFn: async (kind: "status" | "payment" | "cancel") => {
-      const current = order.data;
-      if (!current?.versao) throw new Error("Versão do pedido indisponível.");
-      if (kind === "status" && nextStatus) return adminService.updateOrderStatus(params.id, { status: nextStatus, versao: current.versao });
-      if (kind === "payment" && payment) return adminService.updatePayment(params.id, { status_pagamento: payment, ...(payment === "ESTORNADO" ? { motivo: paymentReason } : {}), versao: current.versao });
-      if (kind === "cancel") return adminService.cancelOrder(params.id, { motivo: reason, versao: current.versao });
+      const current = draft;
+      if (!current.version) throw new Error("Versão do pedido indisponível.");
+      if (kind === "status" && nextStatus) return adminService.updateOrderStatus(params.id, { status: nextStatus, versao: current.version });
+      if (kind === "payment" && payment) return adminService.updatePayment(params.id, { status_pagamento: payment, ...(payment === "ESTORNADO" ? { motivo: paymentReason } : {}), versao: current.version });
+      if (kind === "cancel") return adminService.cancelOrder(params.id, { motivo: reason, versao: current.version });
       throw new Error("Selecione uma opção antes de atualizar o pedido.");
     },
     onSuccess: async () => {
@@ -58,6 +74,7 @@ export function OrderDetailPage() {
     },
     onError: async (error) => {
       if (isVersionConflict(error)) {
+        setReason(""); setPaymentReason(""); setNextStatus(""); setPayment("");
         toast({ tone: "error", title: "O pedido mudou em outro aparelho", description: "Os dados foram atualizados. Revise antes de tentar novamente." });
         await refresh();
       } else toast({ tone: "error", title: "Não foi possível atualizar", description: apiErrorMessage(error, "Tente novamente.") });
@@ -90,9 +107,9 @@ export function OrderDetailPage() {
         <Card className="admin-card"><h2>Entrega e contato</h2><dl className="detail-list"><div><dt>Cliente</dt><dd>{data.cliente_nome || "—"}</dd></div><div><dt>Telefone</dt><dd>{String(data.cliente_telefone || "—")}</dd></div>{data.tipo_entrega === "ENTREGA" && <div><dt>Endereço</dt><dd>{[data.endereco_logradouro, data.endereco_numero, data.endereco_bairro, data.endereco_cidade].filter(Boolean).map(String).join(", ") || "—"}</dd></div>}<div><dt>Forma de pagamento</dt><dd>{String(data.metodo_pagamento_nome_snapshot || "—")}</dd></div></dl></Card>
       </div>
       <aside className="stack">
-        <PermissionGate permission="pedidos.status"><Card className="admin-card"><h2>Atualizar status</h2>{canAdvance ? <div className="stack"><Field label="Novo status" htmlFor="next-status" hint="Você pode avançar diretamente para qualquer etapa posterior válida."><Select id="next-status" value={nextStatus} onChange={(event) => setNextStatus(event.target.value as OrderStatus)}><option value="">Selecione</option>{statusOptions.map((option) => <option value={option.status} disabled={option.disabled} key={option.status}>{statusName[option.status]}{option.current ? " (atual)" : option.past ? " (concluído)" : ""}</option>)}</Select></Field>{confirmStatus ? <ConfirmDialog trigger={statusButton} title={`Atualizar para ${nextStatus ? statusName[nextStatus] : "novo status"}?`} description="O histórico registrará somente esta transição. Etapas intermediárias não serão criadas." confirmLabel="Confirmar atualização" onConfirm={() => mutation.mutate("status")} /> : <Button loading={mutation.isPending} disabled={!nextStatus} onClick={() => mutation.mutate("status")}><Save aria-hidden /> Atualizar status</Button>}</div> : <p className="muted">Este pedido está em estado final.</p>}</Card></PermissionGate>
-        <PermissionGate permission="pedidos.pagamento"><Card className="admin-card"><h2>Registrar pagamento</h2><div className="stack"><Field label="Novo estado" htmlFor="payment-status"><Select id="payment-status" value={payment} onChange={(event) => { setPayment(event.target.value as PaymentStatus); setPaymentReason(""); }}><option value="">Selecione</option>{data.status_pagamento === "PENDENTE" && <option value="PAGO">Pago</option>}{data.status_pagamento === "PAGO" && <option value="ESTORNADO">Estornado</option>}</Select></Field>{payment === "ESTORNADO" && <Field label="Motivo do estorno" htmlFor="payment-reason" required hint="O motivo ficará registrado na auditoria."><Input id="payment-reason" value={paymentReason} onChange={(event) => setPaymentReason(event.target.value)} maxLength={500} /></Field>}{payment === "ESTORNADO" ? <ConfirmDialog destructive trigger={paymentButton} title="Confirmar estorno?" description="Esta é uma operação financeira excepcional e exige justificativa." confirmLabel="Confirmar estorno" onConfirm={() => mutation.mutate("payment")} /> : <Button variant="secondary" loading={mutation.isPending} disabled={!payment} onClick={() => mutation.mutate("payment")}><CreditCard aria-hidden /> Marcar como pago</Button>}</div></Card></PermissionGate>
-        {canCancel && <PermissionGate permission="pedidos.cancelar"><Card className="admin-card danger-zone"><h2>Cancelar pedido</h2><Field label="Motivo obrigatório" htmlFor="cancel-reason"><Input id="cancel-reason" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} /></Field><ConfirmDialog destructive trigger={<Button variant="danger" disabled={!reason.trim()}><Ban aria-hidden /> Cancelar pedido</Button>} title="Cancelar este pedido?" description="O cancelamento é terminal e ficará registrado no histórico." confirmLabel="Sim, cancelar" onConfirm={() => mutation.mutate("cancel")} /></Card></PermissionGate>}
+        <PermissionGate permission="pedidos.status"><Card className="admin-card"><h2>Atualizar status</h2>{canAdvance ? <div className="stack"><Field label="Novo status" htmlFor="next-status" hint="Você pode avançar diretamente para qualquer etapa posterior válida."><Select id="next-status" value={nextStatus} onChange={(event) => { draft.capture(); setNextStatus(event.target.value as OrderStatus); }}><option value="">Selecione</option>{statusOptions.map((option) => <option value={option.status} disabled={option.disabled} key={option.status}>{statusName[option.status]}{option.current ? " (atual)" : option.past ? " (concluído)" : ""}</option>)}</Select></Field>{confirmStatus ? <ConfirmDialog trigger={statusButton} title={`Atualizar para ${nextStatus ? statusName[nextStatus] : "novo status"}?`} description="O histórico registrará somente esta transição. Etapas intermediárias não serão criadas." confirmLabel="Confirmar atualização" onConfirm={() => mutation.mutate("status")} /> : <Button loading={mutation.isPending} disabled={!nextStatus} onClick={() => mutation.mutate("status")}><Save aria-hidden /> Atualizar status</Button>}</div> : <p className="muted">Este pedido está em estado final.</p>}</Card></PermissionGate>
+        <PermissionGate permission="pedidos.pagamento"><Card className="admin-card"><h2>Registrar pagamento</h2><div className="stack"><Field label="Novo estado" htmlFor="payment-status"><Select id="payment-status" value={payment} onChange={(event) => { draft.capture(); setPayment(event.target.value as PaymentStatus); setPaymentReason(""); }}><option value="">Selecione</option>{data.status_pagamento === "PENDENTE" && <option value="PAGO">Pago</option>}{data.status_pagamento === "PAGO" && <option value="ESTORNADO">Estornado</option>}</Select></Field>{payment === "ESTORNADO" && <Field label="Motivo do estorno" htmlFor="payment-reason" required hint="O motivo ficará registrado na auditoria."><Input id="payment-reason" value={paymentReason} onChange={(event) => { draft.capture(); setPaymentReason(event.target.value); }} maxLength={500} /></Field>}{payment === "ESTORNADO" ? <ConfirmDialog destructive trigger={paymentButton} title="Confirmar estorno?" description="Esta é uma operação financeira excepcional e exige justificativa." confirmLabel="Confirmar estorno" onConfirm={() => mutation.mutate("payment")} /> : <Button variant="secondary" loading={mutation.isPending} disabled={!payment} onClick={() => mutation.mutate("payment")}><CreditCard aria-hidden /> Marcar como pago</Button>}</div></Card></PermissionGate>
+        {canCancel && <PermissionGate permission="pedidos.cancelar"><Card className="admin-card danger-zone"><h2>Cancelar pedido</h2><Field label="Motivo obrigatório" htmlFor="cancel-reason"><Input id="cancel-reason" value={reason} onChange={(event) => { draft.capture(); setReason(event.target.value); }} maxLength={500} /></Field><ConfirmDialog destructive trigger={<Button variant="danger" disabled={!reason.trim()}><Ban aria-hidden /> Cancelar pedido</Button>} title="Cancelar este pedido?" description="O cancelamento é terminal e ficará registrado no histórico." confirmLabel="Sim, cancelar" onConfirm={() => mutation.mutate("cancel")} /></Card></PermissionGate>}
       </aside>
     </div>
   </div>;

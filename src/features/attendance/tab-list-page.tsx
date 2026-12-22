@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Button, EmptyState, Field, Input, PageHeader, Select } from "@/components/ui";
@@ -12,19 +12,25 @@ import type { TabStatus } from "@/types/attendance";
 import { AttendancePager, QueryPanel, StateTag, tabLabels } from "./attendance-shared";
 import { OpenTabDialog } from "./table-list-page";
 import styles from "./attendance-styles";
+import { useAttendanceSync, useSearchTerm } from "./use-attendance-sync";
 import { AttendanceConnection } from "./attendance-connection";
 
 export function TabListPage() {
+  const { connected, interval, idleInterval } = useAttendanceSync();
   const { hasPermission } = useAuth();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<TabStatus | "">("ABERTA");
   const [opening, setOpening] = useState(false);
   const [search, setSearch] = useState("");
-  const term = useDeferredValue(search.trim());
-  const query = useQuery({ queryKey: ["attendance", "tabs", page, status, term], queryFn: () => attendanceService.tabs(page, status, term), refetchInterval: 15000 });
+  const term = useSearchTerm(search.trim());
+  const query = useQuery({ queryKey: ["attendance", "tabs", page, status, term], queryFn: () => attendanceService.tabs(page, status, term), enabled: term === search.trim(),
+    refetchInterval: ({ state: result }) => result.status === "success" &&
+      result.data?.pagination.total === result.data?.items.length &&
+      result.data?.items.every((row) => row.status === "PAGA" || row.status === "CANCELADA") ? idleInterval : interval,
+  });
   return <div className={styles.workspace}>
     <PageHeader title="Comandas" actions={hasPermission("comandas.abrir") && <Button onClick={() => setOpening(true)}>Nova comanda</Button>} />
-    <AttendanceConnection />
+    <AttendanceConnection connected={connected} />
     <Field label="Buscar comanda" htmlFor="tab-search"><Input id="tab-search" type="search" maxLength={100} placeholder="Número da comanda ou da mesa" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></Field>
     <div className={styles.filters}>
       <Field label="Estado" htmlFor="tab-status"><Select id="tab-status" value={status} onChange={(e) => { setStatus(e.target.value as TabStatus | ""); setPage(1); }}><option value="">Todas</option>{Object.entries(tabLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Select></Field>

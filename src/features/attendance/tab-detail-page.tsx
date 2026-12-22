@@ -19,6 +19,7 @@ import { TabLaunch } from "./tab-launch";
 import { TabFinancial } from "./tab-financial";
 import styles from "./attendance-styles";
 import { localOrderLabel } from "./kitchen-rules";
+import { useAttendanceSync } from "./use-attendance-sync";
 import { AttendanceConnection } from "./attendance-connection";
 
 function TransferDialog({ tab, onClose }: { tab: ConsumptionTab; onClose: () => void }) {
@@ -92,9 +93,9 @@ function OrderPreview({ tab, order, onClose }: { tab: ConsumptionTab; order: Tab
   </Dialog>;
 }
 
-function TabHistoryPanel({ id }: { id: string }) {
+function TabHistoryPanel({ id, interval }: { id: string; interval: number }) {
   const [page, setPage] = useState(1);
-  const query = useQuery({ queryKey: ["attendance", "history", id, page], queryFn: () => attendanceService.history(id, page), refetchInterval: 15000 });
+  const query = useQuery({ queryKey: ["attendance", "history", id, page], queryFn: () => attendanceService.history(id, page), refetchInterval: interval });
   return <Card className={styles.stack}>
     <h2>Histórico de operações</h2>
     <QueryPanel pending={query.isPending} failed={query.isError} retry={() => void query.refetch()}>
@@ -106,6 +107,7 @@ function TabHistoryPanel({ id }: { id: string }) {
 }
 
 export function TabDetailPage() {
+  const { connected, interval } = useAttendanceSync();
   const { id } = useParams<{ id: string }>();
   const { hasPermission, user } = useAuth();
   const waiter = isWaiter(user);
@@ -115,8 +117,8 @@ export function TabDetailPage() {
   const [preview, setPreview] = useState<TabOrder | null>(null);
   const [printRequest, setPrintRequest] = useState<{ orderId: string; justSent: boolean } | null>(null);
   const validId = /^[1-9]\d{0,18}$/.test(id);
-  const query = useQuery({ queryKey: ["attendance", "tab", id], queryFn: () => attendanceService.detail(id), enabled: validId, refetchInterval: 15000 });
-  const orders = useQuery({ queryKey: ["attendance", "orders", id, page], queryFn: () => attendanceService.orders(id, page), enabled: validId && query.isSuccess, refetchInterval: 15000 });
+  const query = useQuery({ queryKey: ["attendance", "tab", id], queryFn: () => attendanceService.detail(id), enabled: validId, refetchInterval: interval });
+  const orders = useQuery({ queryKey: ["attendance", "orders", id, page], queryFn: () => attendanceService.orders(id, page), enabled: validId && query.isSuccess, refetchInterval: interval });
   const tab = query.data;
   const canLaunch = hasPermission("comandas.lancar");
   const backToTables = Boolean(tab?.mesa_id && hasPermission("mesas.listar"));
@@ -127,7 +129,7 @@ export function TabDetailPage() {
       title={tab?.mesa_numero ? `Mesa ${tab.mesa_numero}` : `Comanda #${id}`}
       actions={<Button asChild variant="secondary"><Link href={backToTables ? "/admin/mesas" : "/admin/comandas"}>{backToTables ? "Voltar às mesas" : "Voltar às comandas"}</Link></Button>}
     />
-    <AttendanceConnection />
+    <AttendanceConnection connected={connected} />
     <QueryPanel pending={query.isPending} failed={query.isError && !tab} retry={() => void query.refetch()}>
       {tab && <>
         {query.isError && <p className={styles.notice} role="alert">Não foi possível atualizar a comanda. Confira a conexão antes de iniciar outra operação.</p>}
@@ -164,7 +166,7 @@ export function TabDetailPage() {
           </QueryPanel>
         </Card>
         {(!waiter || hasPermission("comandas.fechar")) && <TabFinancial tab={tab} />}
-        {!waiter && <TabHistoryPanel id={id} />}
+        {!waiter && <TabHistoryPanel id={id} interval={interval} />}
       </>}
     </QueryPanel>
     {transfer && <TransferDialog tab={transfer} onClose={() => setTransfer(null)} />}

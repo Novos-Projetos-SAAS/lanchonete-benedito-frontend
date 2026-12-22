@@ -1,6 +1,7 @@
 "use client";
 
-import { useDeferredValue, useState } from "react";
+import { useState } from "react";
+import { useSearchTerm } from "@/lib/use-search-term";
 import Link from "next/link";
 import { ProductCatalogWorkspace } from "./catalog-workspace";
 import { CategoryImage } from "@/components/shared/category-image";
@@ -29,7 +30,7 @@ export function ResourcePage({ config, initialCategory = "", initialSearch = "" 
   const client = useQueryClient();
   const products = config.resource === "produtos";
   const [search, setSearch] = useState(initialSearch);
-  const deferredSearch = useDeferredValue(search.trim());
+  const deferredSearch = useSearchTerm(search.trim());
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<"todos" | "ativos" | "inativos" | "arquivados">("todos");
   const [categoryFilter, setCategoryFilter] = useState(initialCategory);
@@ -53,7 +54,7 @@ export function ResourcePage({ config, initialCategory = "", initialSearch = "" 
     ativo: products && statusFilter !== "todos" && statusFilter !== "arquivados" ? statusFilter === "ativos" : undefined,
     arquivado: products && statusFilter === "arquivados" ? true : undefined,
   };
-  const result = useQuery({ queryKey: queryKeys.resource(config.resource, filters), queryFn: () => adminService.listResource(config.resource, filters) });
+  const result = useQuery({ queryKey: queryKeys.resource(config.resource, filters), enabled: deferredSearch === search.trim(), queryFn: () => adminService.listResource(config.resource, filters) });
   function changeOpen(next: boolean) { setOpen(next); if (!next) { setEditing(null); setValues(initialValues(config)); setFormError(null); } }
   const save = useMutation({ mutationFn: () => {
     const body = { ...values } as Values;
@@ -70,7 +71,10 @@ export function ResourcePage({ config, initialCategory = "", initialSearch = "" 
   async function refresh() {
     await Promise.all([
       client.invalidateQueries({ queryKey: ["resource", config.resource] }),
-      products ? client.invalidateQueries({ queryKey: queryKeys.menu }) : Promise.resolve(),
+      config.resource === "metodos-pagamento"
+        ? client.invalidateQueries({ queryKey: queryKeys.payments })
+        : client.invalidateQueries({ queryKey: queryKeys.menu }),
+      client.invalidateQueries({ queryKey: ["product"] }),
     ]);
   }
   function pageBackIfLastItem() { if (page > 1 && result.data?.items.length === 1) setPage((current) => current - 1); }

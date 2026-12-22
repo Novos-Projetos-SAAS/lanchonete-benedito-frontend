@@ -1,5 +1,7 @@
 "use client";
 
+import { trackingInterval } from "./tracking-interval";
+
 import { useCallback, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -25,7 +27,7 @@ export function TrackingPage() {
     refetchInterval: (query) => {
       if (typeof document === "undefined" || document.visibilityState !== "visible") return false;
       const payment = query.state.data?.pagamento;
-      return payment?.fluxo === "INFINITEPAY" && !payment.liberado_operacionalmente ? 15_000 : 30_000;
+      return trackingInterval(query.state.data, payment?.fluxo === "INFINITEPAY" && !payment.liberado_operacionalmente ? 15_000 : 30_000);
     },
   });
   const confirmation = useMutation({

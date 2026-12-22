@@ -11,6 +11,7 @@ import { formatDateTime } from "@/lib/date";
 import { attendanceService } from "@/services/attendance-service";
 import type { KitchenOrder, KitchenStatus } from "@/types/attendance";
 import { ActionError, AttendancePager, QueryPanel, useAttendanceAction } from "./attendance-shared";
+import { useAttendanceSync } from "./use-attendance-sync";
 import { AttendanceConnection } from "./attendance-connection";
 import { kitchenLabels, kitchenQueryKey, nextKitchenAction, readyToServe } from "./kitchen-rules";
 import { KitchenPrintTag } from "./kitchen-print";
@@ -47,6 +48,7 @@ function KitchenCard({ order, canProduce, canDeliver, onDelivered }: {
 }
 
 export function KitchenPage() {
+  const { connected, kitchenInterval, emptyKitchenInterval } = useAttendanceSync();
   const { hasPermission } = useAuth();
   const canProduce = hasPermission("comandas.producao");
   const canDeliver = hasPermission("comandas.entregar");
@@ -58,7 +60,8 @@ export function KitchenPage() {
     queryFn: () => attendanceService.kitchen(page, status),
     refetchInterval: (current) => current.state.data?.items.some(({ impressao_cozinha }) =>
       ["NA_FILA", "IMPRIMINDO", "ERRO_RETENTATIVA"].includes(impressao_cozinha),
-    ) ? 5000 : 15000,
+    ) ? 5000 : current.state.status === "success" && current.state.data?.pagination.total === 0
+      ? emptyKitchenInterval : kitchenInterval,
   });
   function selectStage(stage: KitchenStatus) {
     setStatus(stage);
@@ -72,7 +75,7 @@ export function KitchenPage() {
   }
   return <div className={styles.workspace}>
     <PageHeader title="Cozinha" actions={<Button variant="secondary" onClick={() => void query.refetch()}>Atualizar</Button>} />
-    <AttendanceConnection />
+    <AttendanceConnection connected={connected} />
     <div className="attendance-stage-filters" role="group" aria-label="Etapa do pedido">
       {stageFilters.map(([stage, label]) => <Button key={stage} variant="secondary" aria-pressed={status === stage} onClick={() => selectStage(stage)}>{label}</Button>)}
     </div>

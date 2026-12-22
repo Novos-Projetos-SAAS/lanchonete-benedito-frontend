@@ -1,33 +1,98 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { io, type Socket } from "socket.io-client";
+import { useCallback, useSyncExternalStore } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { io } from "socket.io-client";
+import { useAuth } from "@/features/auth/auth-provider";
 import { API_REQUEST_BASE } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
 
-export function useAdminRealtime(enabled = true) {
-  const queryClient = useQueryClient();
-  const socketRef = useRef<Socket | null>(null);
-  const seen = useRef(new Set<string>());
-  const [connected, setConnected] = useState(false);
-  useEffect(() => {
-    if (!enabled) return;
-    const origin = new URL(API_REQUEST_BASE, window.location.origin).origin;
-    const socket = io(`${origin}/admin`, { withCredentials: true, transports: ["websocket", "polling"] });
-    socketRef.current = socket;
-    const reconcile = () => { setConnected(true); void queryClient.invalidateQueries({ queryKey: ["admin-orders"] }); void queryClient.invalidateQueries({ queryKey: queryKeys.notifications }); void queryClient.invalidateQueries({ queryKey: queryKeys.unreadNotifications }); };
-    const disconnected = () => setConnected(false);
-    const event = (payload: { event_id?: string; pedido_id?: string }) => {
-      if (payload.event_id && seen.current.has(payload.event_id)) return;
-      if (payload.event_id) { seen.current.add(payload.event_id); if (seen.current.size > 100) seen.current.delete(seen.current.values().next().value as string); }
-      void queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
-      if (payload.pedido_id) void queryClient.invalidateQueries({ queryKey: queryKeys.order(String(payload.pedido_id)) });
-    };
-    socket.on("connect", reconcile); socket.on("disconnect", disconnected); socket.on("connect_error", disconnected);
-    socket.on("novo_pedido_recebido", event); socket.on("pedido_atualizado", event); socket.on("loja_atualizada", reconcile); socket.on("notificacao_recebida", event);
-    return () => { socket.disconnect(); socketRef.current = null; };
-  }, [enabled, queryClient]);
-  return { connected: enabled && connected };
+function createSession(client: QueryClient) {
+  const origin = new URL(API_REQUEST_BASE, window.location.origin).origin;
+  const socket = io(`${origin}/admin`, { withCredentials: true, transports: ["websocket", "polling"] });
+  const listeners = new Set<() => void>();
+  const seen = new Set<string>();
+  const notify = () => listeners.forEach((listener) => listener());
+  const invalidate = (queryKey: readonly unknown[]) => void client.invalidateQueries({ queryKey });
+  const attendance = () => invalidate(["attendance"]);
+  const notifications = () => {
+    invalidate(queryKeys.notifications);
+    invalidate(queryKeys.unreadNotifications);
+  };
+  const reconcile = () => {
+    invalidate(["admin-orders"]);
+    invalidate(["admin-order"]);
+    invalidate(queryKeys.storeStatus);
+    notifications();
+    attendance();
+  };
+  const order = (payload: { event_id?: string; pedido_id?: string }) => {
+    if (payload.event_id) {
+      if (seen.has(payload.event_id)) return;
+      seen.add(payload.event_id);
+      if (seen.size > 100) seen.delete(seen.values().next().value!);
+    }
+    invalidate(["admin-orders"]);
+    if (payload.pedido_id) invalidate(queryKeys.order(String(payload.pedido_id)));
+  };
+  socket.on("connect", () => { notify(); reconcile(); });
+  let economy = false;
+  let expiry: ReturnType<typeof setTimeout> | undefined;
+  function reset() {
+    clearTimeout(expiry);
+    economy = false;
+    notify();
+  }
+  socket.on("modo_economico", (duration: number) => {
+    if (!socket.connected || !Number.isFinite(duration) || duration <= 0) {
+      if (economy) reconcile();
+      reset();
+      return;
+    }
+    clearTimeout(expiry);
+    economy = true;
+    expiry = setTimeout(reset, Math.min(duration, 300_000));
+    notify();
+  });
+  socket.on("disconnect", reset);
+  socket.on("connect_error", reset);
+  socket.on("impressao_disponivel", () => {
+    invalidate(["print-jobs"]);
+    invalidate(["android-print-status"]);
+  });
+  socket.on("atendimento_atualizado", attendance);
+  socket.on("novo_pedido_recebido", order);
+  socket.on("pedido_atualizado", order);
+  socket.on("loja_atualizada", reconcile);
+  socket.on("notificacao_recebida", (payload) => { notifications(); order(payload); });
+  return { socket, listeners, reset, snapshot: () => socket.connected ? (economy ? 2 : 1) : 0 };
 }
 
+const sessions = new WeakMap<QueryClient, Map<string, ReturnType<typeof createSession>>>();
+const disconnected = () => 0;
+
+export function useAdminRealtime(enabled = true) {
+  const client = useQueryClient();
+  const { user } = useAuth();
+  const id = enabled && user?.id ? String(user.id) : undefined;
+  const subscribe = useCallback((listener: () => void) => {
+    if (!id) return () => {};
+    const users = sessions.get(client) ?? new Map<string, ReturnType<typeof createSession>>();
+    sessions.set(client, users);
+    const session = users.get(id) ?? createSession(client);
+    users.set(id, session);
+    session.listeners.add(listener);
+    return () => {
+      session.listeners.delete(listener);
+      if (session.listeners.size === 0) {
+        session.reset();
+        session.socket.removeAllListeners();
+        session.socket.disconnect();
+        users.delete(id);
+      }
+    };
+  }, [client, id]);
+  const state = useSyncExternalStore(subscribe,
+    () => id ? sessions.get(client)?.get(id)?.snapshot() ?? 0 : 0, disconnected);
+  return { connected: state > 0, economy: state === 2 };
+}

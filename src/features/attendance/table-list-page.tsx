@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Armchair, ClipboardList, Pencil, Plus, RefreshCw, Search, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +12,7 @@ import { formatCurrency } from "@/lib/money";
 import type { DiningTable, OpenTabInput, TableState } from "@/types/attendance";
 import { ActionError, AttendancePager, definitiveRejection, QueryPanel, tableLabels, useAttendanceAction } from "./attendance-shared";
 import styles from "./attendance-styles";
+import { useAttendanceSync, useSearchTerm } from "./use-attendance-sync";
 import { AttendanceConnection } from "./attendance-connection";
 
 type TabTarget = DiningTable | "balcao";
@@ -140,6 +141,7 @@ function TableTile({ mesa, canOpen, canViewTab, onOpen, onEdit }: {
 }
 
 export function TableListPage() {
+  const { connected, interval, idleInterval } = useAttendanceSync();
   const { hasPermission } = useAuth();
   const canManage = hasPermission("mesas.gerenciar");
   const canOpen = hasPermission("comandas.abrir");
@@ -148,10 +150,14 @@ export function TableListPage() {
   const [state, setState] = useState<TableState | "">("");
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
-  const term = useDeferredValue(search.trim());
+  const term = useSearchTerm(search.trim());
   const [editing, setEditing] = useState<DiningTable | null | undefined>(undefined);
   const [opening, setOpening] = useState<TabTarget | null>(null);
-  const query = useQuery({ queryKey: ["attendance", "tables", page, state, term], queryFn: () => attendanceService.tables(page, state, term), refetchInterval: 15000 });
+  const query = useQuery({ queryKey: ["attendance", "tables", page, state, term], queryFn: () => attendanceService.tables(page, state, term), enabled: term === search.trim(),
+    refetchInterval: ({ state: result }) => result.status === "success" &&
+      result.data?.pagination.total === result.data?.items.length &&
+      result.data?.items.every((row) => (row.situacao === "LIVRE" || row.situacao === "INATIVA") && !row.comanda_id) ? idleInterval : interval,
+  });
   const tables = query.data?.items ?? [];
   const total = query.data?.pagination?.total;
   const tableCountLabel = total === 1 ? "mesa" : "mesas";
@@ -202,7 +208,7 @@ export function TableListPage() {
         </QueryPanel>
       </div>
     </section>
-    <AttendanceConnection />
+    <AttendanceConnection connected={connected} />
     {editing !== undefined && <EditTableDialog mesa={editing} onClose={() => setEditing(undefined)} />}
     {opening && <OpenTabDialog target={opening} onClose={() => setOpening(null)} />}
   </div>;

@@ -18,9 +18,12 @@ export function AdminOrdersPage() {
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search.trim());
   const [page, setPage] = useState(1);
-  const { connected } = useAdminRealtime();
+  const { connected, economy } = useAdminRealtime();
   const filters = { status, tipo_entrega: delivery, busca: deferredSearch, page };
-  const orders = useQuery({ queryKey: queryKeys.orders(filters), queryFn: () => adminService.orders(filters), refetchInterval: connected ? false : 30_000 });
+  const orders = useQuery({ queryKey: queryKeys.orders(filters), queryFn: () => adminService.orders(filters), refetchInterval: ({ state }) => {
+    if (!connected) return 30_000;
+    return economy && state.status === "success" && state.data?.pagination.total === 0 ? 180_000 : 60_000;
+  } });
   const columns = [
     { key: "id", header: "Pedido", render: (order: OrderSummary) => <div className="table-primary"><strong>#{order.id}</strong><small>{formatDateTime(order.criado_em)}</small></div> },
     { key: "customer", header: "Cliente", render: (order: OrderSummary) => <strong>{order.cliente_nome || "Cliente"}</strong> },
