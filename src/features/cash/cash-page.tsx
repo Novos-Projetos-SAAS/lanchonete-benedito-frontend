@@ -13,6 +13,7 @@ import { parsePaymentCents } from "@/features/attendance/payment-rules";
 import { compositionTotals, decimal, displayMoney, paymentTotals, reportTotals, signedCents, summarizePeriod } from "./cash-rules";
 import styles from "@/features/attendance/attendance-styles";
 import { CashCsvDownload } from "./cash-csv-download";
+import { useCashQueries } from "./use-cash-queries";
 import { PdfDownload } from "@/components/shared/pdf-download";
 import { ThermalDownload } from "@/components/shared/thermal-download";
 import { attemptScope, readAttempt, saveAttempt, clearAttempt, moveAttempt } from "@/features/attendance/operation-attempt";
@@ -194,8 +195,7 @@ export function CashPage() {
   const [page, setPage] = useState(1);
   const [form, setForm] = useState<{ mode: "ABRIR" | "SANGRIA" | "SUPRIMENTO" | "FECHAR"; data?: CashSummary } | null>(null);
   const [detail, setDetail] = useState<CashShift | null>(null);
-  const current = useQuery({ queryKey: ["attendance", "cash", "current"], queryFn: cashService.current, refetchInterval: 15000 });
-  const history = useQuery({ queryKey: ["attendance", "cash", "history", page], queryFn: () => cashService.history(page), refetchInterval: 15000 });
+  const { current, history } = useCashQueries(page);
   return <div className={styles.workspace}>
     <PageHeader eyebrow="Financeiro" title="Caixa" description="Abertura, movimentos, conferência de dinheiro físico e histórico." actions={<Button variant="secondary" onClick={() => { void current.refetch(); void history.refetch(); }}>Atualizar</Button>} />
     <p className={styles.notice}>Recebimentos digitais não entram no dinheiro físico. Pagamentos sem turno aberto ficam registrados separadamente; confira os relatórios antes de fechar.</p>

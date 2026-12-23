@@ -15,6 +15,10 @@ function createSession(client: QueryClient) {
   const notify = () => listeners.forEach((listener) => listener());
   const invalidate = (queryKey: readonly unknown[]) => void client.invalidateQueries({ queryKey });
   const attendance = () => invalidate(["attendance"]);
+  const printing = () => {
+    invalidate(["print-jobs"]);
+    invalidate(["android-print-status"]);
+  };
   const notifications = () => {
     invalidate(queryKeys.notifications);
     invalidate(queryKeys.unreadNotifications);
@@ -35,7 +39,13 @@ function createSession(client: QueryClient) {
     invalidate(["admin-orders"]);
     if (payload.pedido_id) invalidate(queryKeys.order(String(payload.pedido_id)));
   };
-  socket.on("connect", () => { notify(); reconcile(); });
+  let wasConnected = false;
+  socket.on("connect", () => {
+    notify();
+    reconcile();
+    if (wasConnected) printing();
+    wasConnected = true;
+  });
   let economy = false;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   function reset() {
@@ -56,10 +66,7 @@ function createSession(client: QueryClient) {
   });
   socket.on("disconnect", reset);
   socket.on("connect_error", reset);
-  socket.on("impressao_disponivel", () => {
-    invalidate(["print-jobs"]);
-    invalidate(["android-print-status"]);
-  });
+  socket.on("impressao_disponivel", printing);
   socket.on("atendimento_atualizado", attendance);
   socket.on("novo_pedido_recebido", order);
   socket.on("pedido_atualizado", order);

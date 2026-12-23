@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import {
   AlertTriangle,
   BluetoothConnected,
@@ -33,8 +33,7 @@ import {
 } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { formatDateTime } from "@/lib/date";
-import { useAdminRealtime } from "@/features/orders/use-admin-realtime";
-import { useAuth } from "@/features/auth/auth-provider";
+import { usePrintQueries } from "./use-print-queries";
 import { API_URL } from "@/lib/api-client";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { adminService, type AdminRecord } from "@/services/admin-service";
@@ -55,28 +54,12 @@ const statusLabel: Record<string, string> = {
 
 export function PrintingPage() {
   const reprintMutation = useReprint();
-  const { user } = useAuth();
-  const { economy } = useAdminRealtime(user?.nivel === "admin" || !!user?.permissoes?.includes("pedidos.listar"));
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [pairing, setPairing] = useState<PrintPairing | null>(null);
   const { toast } = useToast();
 
-  const jobs = useQuery({
-    queryKey: ["print-jobs", status, page],
-    queryFn: () => adminService.printJobs(status, page),
-    refetchInterval: ({ state }) => state.status === "success" && !state.data?.items.some(
-      (job) => job.status === "PENDENTE" || job.status === "EM_PROCESSAMENTO",
-    ) ? (economy && !status && !pairing && state.data?.pagination.total === state.data?.items.length ? 90_000 : 45_000) : 20_000,
-  });
-  const android = useQuery({
-    queryKey: ["android-print-status"],
-    queryFn: adminService.androidPrintStatus,
-    refetchInterval: ({ state }) => {
-      const queue = state.data?.fila;
-      return state.status === "success" && queue && !queue.PENDENTE && !queue.EM_PROCESSAMENTO && !pairing ? (economy ? 60_000 : 30_000) : 15_000;
-    },
-  });
+  const { jobs, android } = usePrintQueries(status, page, !!pairing);
 
   async function refresh() {
     await Promise.all([jobs.refetch(), android.refetch()]);
